@@ -1,22 +1,15 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
-  <!-- macOS icon grid: 824px rounded square centred on a 1024 canvas. Main runs down (blue); a branch forks off and merges back (purple), like the Levels page. -->
-  <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#1c2129"/>
-      <stop offset="1" stop-color="#0d1117"/>
-    </linearGradient>
-  </defs>
+  <!-- GitQuest app icon: history forks; one branch ends in a commit, the other in the star you earn. macOS grid: 824 px tile on a 1024 canvas. Small sizes use icon-small.svg. -->
+  <defs><linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1d2130"/><stop offset="1" stop-color="#0e1016"/></linearGradient></defs>
   <rect x="100" y="100" width="824" height="824" rx="185" fill="url(#bg)"/>
-  <rect x="101.5" y="101.5" width="821" height="821" rx="183.5" fill="none" stroke="#30363d" stroke-width="3"/>
-  <g fill="none" stroke-width="48" stroke-linecap="round">
-    <path d="M392 268 V756" stroke="#4493f8"/>
-    <path d="M392 268 C392 360 632 340 632 432 V592 C632 684 392 664 392 756" stroke="#ab7df8"/>
-  </g>
-  <g stroke="#0d1117" stroke-width="24">
-    <circle cx="392" cy="268" r="64" fill="#4493f8"/>
-    <circle cx="392" cy="512" r="56" fill="#4493f8"/>
-    <circle cx="632" cy="432" r="56" fill="#ab7df8"/>
-    <circle cx="632" cy="592" r="56" fill="#ab7df8"/>
-    <circle cx="392" cy="756" r="64" fill="#e6edf3"/>
+  <rect x="101" y="101" width="822" height="822" rx="184" fill="none" stroke="#fff" stroke-opacity=".08" stroke-width="2"/>
+  <g transform="translate(184 176) scale(2.55)">
+    <g fill="none" stroke="#3ddc97" stroke-width="26" stroke-linecap="round">
+      <path d="M122 212 V160 C122 128 74 124 74 94 V88"/>
+      <path d="M122 160 C122 128 170 124 170 104"/>
+    </g>
+    <circle cx="74" cy="70" r="24" fill="#f2f4f8"/>
+    <circle cx="122" cy="214" r="22" fill="#3ddc97"/>
+    <path fill="#ffc23d" d="M172.0 22.0 L181.4 46.1 L207.2 47.6 L187.1 63.9 L193.7 88.9 L172.0 74.9 L150.3 88.9 L156.9 63.9 L136.8 47.6 L162.6 46.1 Z"/>
   </g>
 </svg>

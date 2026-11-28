@@ -83,7 +83,7 @@ src/realgit/     every git call
 src/shared/      types shared by main and renderer (RepoState, view model, API)
 native/speech/   Swift speech-recognition helper
 scripts/         build-speech.mjs, patch-dev-plist.mjs
-build/           app icon (icon.svg → icon.icns) and entitlements
+build/           app icon (icon.svg, icon-small.svg for 16/32 px → icon.icns, icon.png) and entitlements
 docs/            CONTRACTS.md (architecture), CONTENT-GUIDE.md (writing levels)
 ```
 

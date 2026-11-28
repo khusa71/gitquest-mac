@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <!-- GitQuest app icon, small-size cut for 16 and 32 px: same idea, heavier strokes, no bottom commit. -->
+  <defs><linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1d2130"/><stop offset="1" stop-color="#0e1016"/></linearGradient></defs>
+  <rect x="100" y="100" width="824" height="824" rx="185" fill="url(#bg)"/>
+  <rect x="101" y="101" width="822" height="822" rx="184" fill="none" stroke="#fff" stroke-opacity=".08" stroke-width="2"/>
+  <g transform="translate(174 168) scale(2.6)">
+    <g fill="none" stroke="#3ddc97" stroke-width="40" stroke-linecap="round">
+      <path d="M124 226 V164 C124 130 72 126 72 98"/>
+      <path d="M124 164 C124 140 178 138 178 134"/>
+    </g>
+    <circle cx="72" cy="70" r="32" fill="#f2f4f8"/>
+    
+    <path fill="#ffc23d" d="M178.0 8.0 L191.2 39.8 L225.6 42.5 L199.4 65.0 L207.4 98.5 L178.0 80.5 L148.6 98.5 L156.6 65.0 L130.4 42.5 L164.8 39.8 Z"/>
+  </g>
+</svg>
