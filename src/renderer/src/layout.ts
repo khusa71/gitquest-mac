@@ -1,8 +1,9 @@
 import type { AreaFile, CommitView } from '../../shared/view-model';
 
 /** Branch lane colours: first lane accent, second purple; later lanes reuse meaning-free spares. */
-const LANE_COLORS = ['#4493f8', '#ab7df8', '#3fb950', '#d29922'];
-export const DETACHED_COLOR = '#9198a1';
+const LANE_COLORS = ['var(--accent)', 'var(--lane2)', 'var(--success)', 'var(--attention)'];
+/** CSS colours: use them in `style`, never as SVG presentation attributes. */
+export const DETACHED_COLOR = 'var(--fg-muted)';
 
 /** Default card width; the real width fits the panel (see fitCardWidth). */
 export const CARD_W = 184;

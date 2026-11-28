@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import type { Diagram, GitQuestApi, Lesson as LessonData, Slide } from '../../shared/api';
+import type { Diagram, Example, GitQuestApi, Lesson as LessonData, Slide } from '../../shared/api';
 import { DiagramView, inline } from './diagrams';
 import { Check, Cross } from './icons';
 import { speak, stopSpeaking } from './read-aloud';
@@ -149,7 +149,10 @@ function SlideView({ slide }: { slide: Slide }) {
             {slide.rows.map((r) => (
               <tr key={r.command} className={r.danger ? 'is-danger' : undefined}>
                 <td><code>{r.command}</code>{r.danger && <span className="danger-tag">Can lose work</span>}</td>
-                <td>{inline(r.does)}</td>
+                <td>
+                  {inline(r.does)}
+                  {r.example && <div className="cmd-example"><span className="small muted">Example</span> <code>{r.example}</code></div>}
+                </td>
               </tr>
             ))}
           </tbody>
@@ -165,7 +168,7 @@ function SlideView({ slide }: { slide: Slide }) {
           {slide.items.map((p, i) => (
             <li key={i}>
               <div><span className="small pit-label">Mistake</span><p>{inline(p.mistake)}</p></div>
-              <svg aria-hidden="true" width="40" height="10" viewBox="0 0 40 10"><path d="M0 5h36M32 1l4 4-4 4" stroke="#9198a1" strokeWidth="1.5" fill="none" /></svg>
+              <svg aria-hidden="true" width="40" height="10" viewBox="0 0 40 10"><path d="M0 5h36M32 1l4 4-4 4" style={{ stroke: 'var(--fg-muted)' }} strokeWidth="1.5" fill="none" /></svg>
               <div><span className="small pit-label fix">Way out</span><p>{inline(p.fix)}</p></div>
             </li>
           ))}
@@ -177,10 +180,30 @@ function SlideView({ slide }: { slide: Slide }) {
     <>
       {title}
       <Concept body={slide.body} diagram={slide.diagram} />
+      {slide.examples && slide.examples.length > 0 && <Examples examples={slide.examples} />}
       {slide.remember && (
         <p className="remember"><span className="strong">Remember</span><span>{inline(slide.remember)}</span></p>
       )}
     </>
+  );
+}
+
+/** "Try it": each step is a terminal block (command + real output) with a note on what it did. */
+function Examples({ examples }: { examples: readonly Example[] }) {
+  return (
+    <section className="examples" aria-labelledby="try-it">
+      <h3 id="try-it" className="examples-title">Try it in the terminal</h3>
+      <ol className="plain">
+        {examples.map((e, i) => (
+          <li key={i} className="example">
+            <div className="code-block">
+              <pre className="mono"><span className="prompt" aria-hidden="true">$ </span><span className="strong">{e.run}</span>{e.output && <span className="example-out">{'\n' + e.output}</span>}</pre>
+            </div>
+            <p className="example-note">{inline(e.note)}</p>
+          </li>
+        ))}
+      </ol>
+    </section>
   );
 }
 
@@ -326,7 +349,12 @@ function Quiz({ api, levelId, lesson, act, practice, practiceLabel }: {
 function slideText(slide: Slide): string {
   switch (slide.kind) {
     case 'concept':
-      return [slide.title, slide.body.replace(/\n\n/g, ' '), slide.remember ? `Remember: ${slide.remember}` : ''].filter(Boolean).join('. ');
+      return [
+        slide.title,
+        slide.body.replace(/\n\n/g, ' '),
+        ...(slide.examples ?? []).map((e) => `Try it: \`${e.run}\`. ${e.note}`),
+        slide.remember ? `Remember: ${slide.remember}` : '',
+      ].filter(Boolean).join('. ');
     case 'commands':
       return [slide.title, ...slide.rows.map((r) => `\`${r.command}\`: ${r.does}${r.danger ? ' This can lose work.' : ''}`)].join('. ');
     case 'pitfalls':

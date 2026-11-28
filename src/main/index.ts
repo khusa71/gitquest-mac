@@ -1,4 +1,4 @@
-import { app, BrowserWindow, ipcMain, Menu, safeStorage, screen, shell, type MenuItemConstructorOptions } from 'electron';
+import { app, BrowserWindow, ipcMain, Menu, nativeTheme, safeStorage, screen, shell, type MenuItemConstructorOptions } from 'electron';
 import { execFileSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import os from 'node:os';
@@ -270,7 +270,7 @@ async function main(): Promise<void> {
       minHeight: Math.min(600, area.height),
       center: true,
       title: 'GitQuest',
-      backgroundColor: '#0d1117',
+      backgroundColor: nativeTheme.shouldUseDarkColors ? '#0d1117' : '#ffffff', // matches --canvas so the first frame doesn't flash
       titleBarStyle: 'hiddenInset',
       // Centre the traffic lights in the 52px title bar so they line up with the sidebar toggle and title.
       trafficLightPosition: { x: 20, y: 18 },

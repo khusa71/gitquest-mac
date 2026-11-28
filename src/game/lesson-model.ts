@@ -48,6 +48,16 @@ export type Diagram =
       readonly text: string;
     };
 
+/** One worked step: what you type, what git prints, what it means. Output must be real git output. */
+export interface Example {
+  /** Exactly what you type, with real Nova names: `git add a.txt`, not `git add <file>`. */
+  readonly run: string;
+  /** What the terminal prints (trimmed, hashes may differ). Omit when it prints nothing. */
+  readonly output?: string;
+  /** One or two sentences: what just happened and why it matters. */
+  readonly note: string;
+}
+
 export type Slide =
   | {
       readonly kind: 'concept';
@@ -58,13 +68,21 @@ export type Slide =
       readonly diagram?: Diagram;
       /** One-line mental model shown under the body. */
       readonly remember?: string;
+      /** "Try it": 1–4 steps run in order in the Nova repo, showing the slide's commands in real use. */
+      readonly examples?: readonly Example[];
     }
   | {
       /** Reference table of commands for the level. */
       readonly kind: 'commands';
       readonly id: string;
       readonly title: string;
-      readonly rows: readonly { readonly command: string; readonly does: string; readonly danger?: boolean }[];
+      readonly rows: readonly {
+        readonly command: string;
+        readonly does: string;
+        /** A concrete use with real names, e.g. `git add a.txt b.txt`. */
+        readonly example?: string;
+        readonly danger?: boolean;
+      }[];
     }
   | {
       /** Mistakes people make and how to get out. */

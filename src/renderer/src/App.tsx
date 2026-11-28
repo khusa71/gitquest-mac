@@ -2,10 +2,11 @@ import { useCallback, useEffect, useState } from 'react';
 import type { GitQuestApi, VoiceStatus } from '../../shared/api';
 import type { LearningPath, LevelSummary, SetupStatus, WorkspaceView } from '../../shared/view-model';
 import { GitHubSetup } from './GitHub';
-import { Cross } from './icons';
+import { Cross, ThemeIcon } from './icons';
 import { Lesson } from './Lesson';
 import { Levels } from './Levels';
 import { Setup } from './Setup';
+import { loadTheme, setTheme, type ThemeChoice } from './theme';
 import { SettingsIcon, VoiceSettings } from './Voice';
 import { currentLevel, levelName, Workspace } from './Workspace';
 
@@ -22,6 +23,13 @@ export function App({ api, voiceSettingsOpen = false, initialLesson = null }: { 
   const [status, setStatus] = useState<SetupStatus | null>(null);
   const [view, setView] = useState<WorkspaceView | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [theme, setThemeChoice] = useState<ThemeChoice>(loadTheme);
+  const cycleTheme = () => {
+    const next: ThemeChoice = theme === 'system' ? 'light' : theme === 'light' ? 'dark' : 'system';
+    setTheme(next);
+    setThemeChoice(next);
+  };
+  const themeLabel = `Theme: ${theme[0]!.toUpperCase()}${theme.slice(1)}`;
   const [sidebarOpen, setSidebarOpen] = useState(() => {
     try {
       return localStorage.getItem('gq.sidebarOpen') !== '0';
@@ -147,7 +155,7 @@ export function App({ api, voiceSettingsOpen = false, initialLesson = null }: { 
             <>
               <button type="button" className="link muted" onClick={() => setScreen('levels')}>Levels</button>
               <span className="muted" aria-hidden="true">/</span>
-              {lessonLevel && <><span className="muted">{levelName(lessonLevel)}</span><span className="muted" aria-hidden="true">/</span></>}
+              {lessonLevel && <><button type="button" className="link muted" onClick={() => openLevel(lessonLevel, true)} title="Go to this level's missions">{levelName(lessonLevel)}</button><span className="muted" aria-hidden="true">/</span></>}
               <span className="strong" aria-current="page">Lesson</span>
             </>
           )}
@@ -155,7 +163,7 @@ export function App({ api, voiceSettingsOpen = false, initialLesson = null }: { 
             <>
               <button type="button" className="link muted" onClick={() => setScreen('levels')}>Levels</button>
               <span className="muted" aria-hidden="true">/</span>
-              {level && <><span className="muted">{levelName(level)}</span><span className="muted" aria-hidden="true">/</span></>}
+              {level && <><button type="button" className="link muted" onClick={() => openLesson(level.id)} title="Open this level's lesson">{levelName(level)}</button><span className="muted" aria-hidden="true">/</span></>}
               <span className="strong" aria-current="page">Mission {view.mission.number}</span>
             </>
           )}
@@ -169,6 +177,9 @@ export function App({ api, voiceSettingsOpen = false, initialLesson = null }: { 
         {(view?.gitVersion ?? status?.gitVersion) && (
           <span className="mono small muted gitver">git {view?.gitVersion ?? status?.gitVersion}</span>
         )}
+        <button type="button" className="icon-btn voice-btn" onClick={cycleTheme} aria-label={themeLabel} title={themeLabel}>
+          <ThemeIcon choice={theme} />
+        </button>
         <button type="button" className="icon-btn voice-btn" onClick={() => setSettingsOpen(true)} aria-label="Voice settings" title="Voice settings">
           <SettingsIcon />
         </button>

@@ -120,6 +120,27 @@ describe.each(LEVEL_LIST.map((level) => [level.id, lessonFor(level.id)] as const
     }
   });
 
+  it('shows commands in real use: every concept slide has 1-4 worked examples, every command row an example', () => {
+    for (const s of lesson.slides) {
+      if (s.kind === 'concept') {
+        const n = s.examples?.length ?? 0;
+        expect(n, `slide ${s.id}: examples`).toBeGreaterThanOrEqual(1);
+        expect(n, `slide ${s.id}: examples`).toBeLessThanOrEqual(4);
+        for (const e of s.examples ?? []) {
+          expect(e.run.trim(), `slide ${s.id}: example command`).not.toBe('');
+          expect(e.run, `slide ${s.id}: "${e.run}" uses real names, not <placeholders>`).not.toMatch(/<[a-z-]+>/);
+          expect(e.note.trim(), `slide ${s.id}: example note`).not.toBe('');
+        }
+      }
+      if (s.kind === 'commands') {
+        for (const r of s.rows) {
+          expect(r.example?.trim() ?? '', `command row "${r.command}": example`).not.toBe('');
+          expect(r.example ?? '', `command row "${r.command}": example uses real names`).not.toMatch(/<[a-z-]+>/);
+        }
+      }
+    }
+  });
+
   it('draws well-formed diagrams', () => {
     expect(lessonDiagrams(lesson).flatMap(([where, d]) => diagramProblems(d, where))).toEqual([]);
   });

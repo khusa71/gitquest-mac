@@ -1,7 +1,7 @@
 import type { Lesson } from '../game/lesson-model';
 import type { LearningPath, SetupStatus, WorkspaceView } from './view-model';
 
-export type { Lesson, Slide, Diagram, QuizQuestion } from '../game/lesson-model';
+export type { Lesson, Slide, Diagram, Example, QuizQuestion } from '../game/lesson-model';
 
 /** Saved per level in progress.json: last slide shown, whether the last slide was ever reached, last option chosen per quiz question. */
 export interface LessonProgress {

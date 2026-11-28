@@ -1,6 +1,7 @@
 /**
  * Lesson 9 — Agent workflows: how AI coding agents use git, setting a repo up for them, worktrees, reviewing and undoing.
- * Prepares level 9 (src/game/levels/level9.ts), where Nova Bot is the scripted agent.
+ * Prepares level 9 (src/game/levels/level9.ts), where Nova Bot (bot@nova.dev) is the scripted agent.
+ * Example outputs come from real runs (git 2.50) of the level's missions in a temp repo; absolute paths are shortened to ".../".
  */
 import type { Lesson } from '../lesson-model';
 
@@ -15,10 +16,9 @@ export const lesson9: Lesson = {
       id: 'branch-per-task',
       title: 'Git is the safety net for agents',
       body:
-        "A coding agent (Claude Code, Codex, Cursor, Copilot and the rest) is a very fast teammate that edits files and runs commands in your repository, including git. It is often right, sometimes confidently wrong, and it never gets tired of making changes. Everything it does is a diff, and git is how you read that diff, keep the good parts and throw away the rest.\n\n" +
-        "Rule one: one task, one branch. Ask for the CSV export and the agent works on `agent/csv-export`, never on `main`. If the run goes badly, you delete a branch. If it goes well, the branch goes through review like anyone else's.\n\n" +
-        "Before merging, compare the branch with the point where it left `main`: `git diff main...agent/csv-export --stat`. The three dots matter: they diff against the merge base, so you see only the agent's work, not everything that landed on `main` since.\n\n" +
-        'In mission 9.1 Nova Bot tried twice. The `--stat` of one attempt touches export.ts and its test; the other also rewrites app.ts and deletes notes.ts. Only one deserves a merge.',
+        'A coding agent (Claude Code, Codex, Cursor, Copilot and the rest) is a very fast teammate that edits files and runs commands in your repository, git included. It is often right and sometimes confidently wrong. Everything it does is a diff, and git is how you read that diff, keep the good parts and drop the rest.\n\n' +
+        'Rule one: one task, one branch. The CSV export happens on `agent/csv-export`, never on `main`. A bad run costs you a branch; a good one goes through review like anyone else\'s work.\n\n' +
+        'Review with three dots: `main...agent/csv-export` compares the branch with the commit where it left `main`, so you see only the agent\'s work, not everything that landed on `main` since.',
       diagram: {
         kind: 'graph',
         commits: [
@@ -27,43 +27,78 @@ export const lesson9: Lesson = {
           { id: 'Q1', message: 'feat: CSV export (quick version)', parents: ['A'], lane: 'agent/csv-quick', refs: ['agent/csv-quick'] },
         ],
         head: 'A',
-        caption: 'Two agent attempts, two branches, main untouched until you choose.',
+        caption: 'Mission 9.1: two agent attempts, two branches, main untouched until you choose.',
       },
       remember: 'One task, one branch, one review before merge.',
+      examples: [
+        {
+          run: 'git log --author=bot --oneline --all',
+          output: 'b9f7c0d feat: export notes to CSV\nd4296be feat: CSV export (quick version)',
+          note: 'Nova Bot commits as bot@nova.dev, so --author=bot finds its work on every branch: two attempts at the same task.',
+        },
+        {
+          run: 'git diff main...agent/csv-export --stat',
+          output: ' export.ts            | 1 +\n tests/export.test.ts | 1 +\n 2 files changed, 2 insertions(+)',
+          note: 'The export and its test, nothing else. This is what a focused task looks like.',
+        },
+        {
+          run: 'git diff main...agent/csv-quick --stat',
+          output: ' app.ts    | 2 +-\n export.ts | 1 +\n notes.ts  | 1 -\n 3 files changed, 2 insertions(+), 2 deletions(-)',
+          note: 'Same feature, but app.ts was rewritten and notes.ts deleted (1 -). Neither was part of the task.',
+        },
+        {
+          run: 'git merge agent/csv-export',
+          output: 'Updating 8249899..b9f7c0d\nFast-forward\n export.ts            | 1 +\n tests/export.test.ts | 1 +\n 2 files changed, 2 insertions(+)\n create mode 100644 export.ts\n create mode 100644 tests/export.test.ts',
+          note: 'Only the focused attempt reaches main. git branch --no-merged main now lists agent/csv-quick alone.',
+        },
+      ],
     },
     {
       kind: 'concept',
       id: 'instruction-files',
-      title: 'House rules agents read: CLAUDE.md, AGENTS.md and friends',
+      title: 'House rules agents read: AGENTS.md and CLAUDE.md',
       body:
-        "Agents start every session knowing nothing about your project. Instruction files fix that: committed Markdown that the agent reads before it starts. Claude Code reads `CLAUDE.md`. Many other agents (Codex, Cursor, Copilot, Jules and more) read `AGENTS.md`. Cursor also has `.cursor/rules/*.mdc`, and GitHub Copilot reads `.github/copilot-instructions.md`.\n\n" +
-        "Keep one source of truth. A common setup is a full `AGENTS.md` plus a one-line `CLAUDE.md` that imports it with `@AGENTS.md`, so tools do not drift apart.\n\n" +
-        "Put the git rules in there: the branch naming scheme, the commit message format, \"never commit .env\", \"never delete or skip a test to make CI pass\", \"run npm test before committing\", \"open a draft pull request, never push to main\". Also the commands it needs: how to install, test, lint, start the app.\n\n" +
-        'These files are instructions, not enforcement. An agent can still ignore them, which is why the next slides add settings, hooks and branch protection that actually block things.',
+        'Agents start every session knowing nothing about your project. Instruction files fix that: committed Markdown the agent reads before it starts. Claude Code reads `CLAUDE.md`; Codex, Cursor, Copilot, Jules and others read `AGENTS.md`. Cursor also has `.cursor/rules/*.mdc`, and Copilot reads `.github/copilot-instructions.md`.\n\n' +
+        'Keep one source of truth: a full `AGENTS.md`, and a `CLAUDE.md` whose line `@AGENTS.md` imports it. Put the git rules there (branch names, commit format, never commit `.env`, never skip or delete a test, never `--no-verify`, open a draft PR instead of pushing to `main`) plus how to install, test and lint.\n\n' +
+        'These files ask; they do not enforce. The next slides add settings, hooks and branch protection that actually block things.',
       diagram: {
         kind: 'code',
         title: 'AGENTS.md (committed, read by most agents)',
         text:
           '# Nova notes: rules for coding agents\n' +
-          '- Work on a branch named agent/<task>. Never commit to main.\n' +
+          '- Work on one agent/ branch per task. Never commit to main.\n' +
           '- Commits: Conventional Commits, one idea per commit.\n' +
-          '- Before committing: npm run lint && npm test.\n' +
+          '- Before committing: npm run lint && npm test. Never git commit --no-verify.\n' +
           '- Never delete, skip or weaken a test to make CI pass.\n' +
           '- Never commit .env, node_modules/ or anything in dist/.\n' +
           '- Do not touch package-lock.json unless the task adds a dependency.\n' +
           '- When done: push the branch and open a draft PR with gh pr create --draft.',
       },
       remember: 'Committed instruction files tell every agent the house rules.',
+      examples: [
+        {
+          run: 'cat AGENTS.md',
+          output: 'AGENTS.md: one branch per task. Never commit .env. Never delete tests.',
+          note: 'Nova already has a rules file, but it says nothing about branch names or skipping hooks.',
+        },
+        {
+          run: "echo 'Work on one agent/ branch per task. Never git commit --no-verify. Never git push --force.' >> AGENTS.md",
+          note: 'No output. >> appends a line, so the old rules stay. Mission 9.7 checks for agent/ and --no-verify.',
+        },
+        {
+          run: "echo '@AGENTS.md' > CLAUDE.md",
+          note: 'No output. A one-line CLAUDE.md that imports AGENTS.md: Claude Code and the other agents now read the same rules.',
+        },
+      ],
     },
     {
       kind: 'concept',
       id: 'settings-permissions',
       title: 'Shared settings, personal settings and git permissions',
       body:
-        "Agent configuration has two halves. Shared settings are committed so the whole team gets them: for Claude Code that is `.claude/settings.json` (permissions, hooks), plus `CLAUDE.md`. Personal settings stay out of git: `.claude/settings.local.json` holds your own allowances, and `.env` holds your secrets. Add both to `.gitignore` if your tool does not do it for you.\n\n" +
-        "Permissions decide which commands an agent may run without asking. Read-only git commands (`status`, `diff`, `log`) are safe to allow. Commits on a branch are usually fine. Anything that rewrites shared history or skips checks should ask or be denied: `push --force`, `reset --hard`, `clean -f`, `commit --no-verify`, pushes to `main`.\n\n" +
-        "Deny rules match command text, so they are a seatbelt, not a wall: `git push -f` is not literally `git push --force`. The wall is on the server: branch protection that refuses force pushes and direct pushes to `main` no matter who sends them.\n\n" +
-        'Mission 9.3 is the hands-on version of the same idea: you decide what enters a commit, not the agent.',
+        'Agent configuration has two halves. Shared settings are committed so the whole team gets them: for Claude Code, `.claude/settings.json` (permissions, hooks). Personal settings stay out of git: `.claude/settings.local.json` holds your own allowances, `.env` your secrets.\n\n' +
+        'Permissions decide which commands run without asking. Read-only git (`status`, `diff`, `log`) is safe to allow, commits on a branch usually too. Anything that rewrites shared history or skips checks should ask or be denied: `push --force`, `reset --hard`, `clean -f`, `commit --no-verify`.\n\n' +
+        'Deny rules match command text, so they are a seatbelt, not a wall: `git push -f` is not literally `git push --force`. The wall is branch protection on the server.',
       diagram: {
         kind: 'code',
         title: '.claude/settings.json (committed)',
@@ -78,26 +113,42 @@ export const lesson9: Lesson = {
           '  }\n' +
           '}\n' +
           '\n' +
-          '.gitignore:  .env   .claude/settings.local.json   node_modules/',
+          '.gitignore:  node_modules/   .env   .claude/settings.local.json',
       },
       remember: 'Team rules in settings.json, your own in settings.local.json, secrets in .env, none of the last two in git.',
+      examples: [
+        {
+          run: 'git status --short',
+          output: '?? .claude/',
+          note: '.claude/ holds only your settings.local.json, which allows every shell command. A careless git add . would publish it.',
+        },
+        {
+          run: 'echo .claude/settings.local.json >> .gitignore && git check-ignore -v .claude/settings.local.json .env',
+          output: '.gitignore:3:.claude/settings.local.json\t.claude/settings.local.json\n.gitignore:2:.env\t.env',
+          note: 'Both personal files are now ignored, and check-ignore names the .gitignore line responsible for each.',
+        },
+        {
+          run: 'git add AGENTS.md CLAUDE.md .claude/settings.json .gitignore && git commit -m "chore: house rules for agents"',
+          output: '[main 5de7779] chore: house rules for agents\n 4 files changed, 4 insertions(+)\n create mode 100644 .claude/settings.json\n create mode 100644 CLAUDE.md',
+          note: 'After writing a settings.json whose deny list holds Bash(git push --force:*): the shared files are committed, settings.local.json is not among them.',
+        },
+      ],
     },
     {
       kind: 'concept',
       id: 'guardrails',
       title: 'Guardrails: hooks, protection, tokens, containers',
       body:
-        "Layer the defences so one missed rule is caught by the next. On your machine, git hooks (a `pre-commit` running lint and a secret scanner such as gitleaks) check every commit, the agent's included. Agent hooks go further: a Claude Code `PreToolUse` hook sees each command before it runs and can block it, for example any `git push` to `main`.\n\n" +
-        "On GitHub, protect `main` with branch protection or a ruleset: pull request required, status checks required, no force pushes, no deletions. Leave the bypass list empty, so an agent holding your token cannot skip it either.\n\n" +
-        "Give the agent the least privilege that works. A fine-grained token limited to one repository with Contents: read and write and Pull requests: write can push branches and open PRs, but cannot change settings or delete the repo. GitHub App tokens expire after an hour, which is even better for cloud agents.\n\n" +
-        'Finally, isolate the machine. A dev container (`.devcontainer/devcontainer.json`) gives the agent its own filesystem and tools, so a runaway command cannot reach your home folder or other projects. Many teams only let an agent skip permission prompts inside such a container.',
+        'Layer the defences so one missed rule is caught by the next. Git hooks check every commit, the agent\'s included; commit them in a folder such as `.githooks/` and point `core.hooksPath` at it so the whole team runs the same ones. Agent hooks go further: a Claude Code `PreToolUse` hook sees each command before it runs and can block it.\n\n' +
+        'On GitHub, protect `main`: pull request required, status checks required, no force pushes, and an empty bypass list, so an agent holding your token cannot skip it. Give the agent the least privilege that works, such as a fine-grained token for one repository with Contents and Pull requests write.\n\n' +
+        'Finally, isolate the machine: a dev container gives the agent its own filesystem, so a runaway command cannot reach your home folder.',
       diagram: {
         kind: 'flow',
         nodes: [
           { id: 'agent', label: 'agent', detail: 'in a dev container', row: 0 },
           { id: 'perm', label: 'permissions + agent hooks', detail: 'deny push --force', row: 0 },
-          { id: 'hook', label: 'git pre-commit', detail: 'lint, gitleaks', row: 0 },
-          { id: 'push', label: 'push agent/x', detail: 'least-privilege token', row: 1 },
+          { id: 'hook', label: 'git pre-commit', detail: 'refuse .env, lint', row: 0 },
+          { id: 'push', label: 'push agent/csv-export', detail: 'least-privilege token', row: 1 },
           { id: 'ci', label: 'CI + protection', detail: 'checks required, no force push', row: 1 },
           { id: 'human', label: 'human review', detail: 'then merge to main', row: 1 },
         ],
@@ -111,23 +162,44 @@ export const lesson9: Lesson = {
         caption: 'Every layer can stop a bad change; main is reached only through review.',
       },
       remember: 'Instructions ask, permissions and hooks block locally, protection blocks on the server.',
+      examples: [
+        {
+          run: 'cat .githooks/pre-commit',
+          output:
+            "#!/bin/sh\n# Refuse any commit that stages .env (shared via core.hooksPath).\nif git diff --cached --name-only | grep -qx '.env'; then\n  echo \"pre-commit: .env is staged. Unstage it: git rm --cached .env\" >&2\n  exit 1\nfi",
+          note: 'A committed, executable hook. A non-zero exit stops the commit; real teams run gitleaks or lint-staged here.',
+        },
+        {
+          run: 'git config core.hooksPath .githooks',
+          note: 'No output. Git now runs hooks from the committed folder instead of the private .git/hooks.',
+        },
+        {
+          run: 'git add -f .env && git commit -m "feat: search notes"',
+          output: 'pre-commit: .env is staged. Unstage it: git rm --cached .env',
+          note: 'The mistake Nova Bot makes in mission 9.2, stopped on the machine: no commit was created.',
+        },
+        {
+          run: 'git commit --no-verify -m "feat: search notes"',
+          output: '[main 5d49601] feat: search notes\n 1 file changed, 1 insertion(+)\n create mode 100644 .env',
+          note: '--no-verify skips the hook and the key is committed. That is why AGENTS.md bans it, settings deny it, and CI checks again.',
+        },
+      ],
     },
     {
       kind: 'concept',
       id: 'checkpoints',
       title: 'Checkpoints: git versus agent rewind',
       body:
-        "Most agents can undo their own steps: Claude Code has `/rewind` (press Esc twice), Cursor has checkpoints. They restore the files the agent edited with its edit tools in this session. They do not undo what a shell command did (`rm`, `mv`, `npm install`, a `git commit`), changes you made yourself, or anything from an earlier session. They are a convenience, not version control.\n\n" +
-        "A git checkpoint covers everything git tracks. Before a risky run: commit or stash your own work, then mark the spot with `git branch checkpoint` (or a tag). Whatever the agent does next, the checkpoint still points at a known good commit.\n\n" +
-        "To go back: `git reset --hard checkpoint` moves the current branch there and resets every tracked file, and `git clean -f` deletes the untracked files the agent left behind (`-fd` for folders). Both destroy uncommitted work, so run `git status` and `git clean -n` (dry run) first.\n\n" +
-        "That is mission 9.4: two junk commits, a broken app.ts and a stray scratch.ts disappear in two commands.",
+        'Most agents can undo their own steps: Claude Code has `/rewind` (press Esc twice), Cursor has checkpoints. They restore files the agent changed with its edit tools in this session. They do not undo what a shell command did (`rm`, `npm install`, a `git commit`), your own edits, or an earlier session.\n\n' +
+        'A git checkpoint covers everything git tracks. Before a risky run, commit your own work and mark the spot with `git branch checkpoint`. Whatever the agent does next, that branch still points at a known good commit.\n\n' +
+        'Going back takes two commands: `reset --hard` for commits and tracked files, `clean` for new untracked files. Both destroy uncommitted work, so look first.',
       diagram: {
         kind: 'before-after',
         command: 'git reset --hard checkpoint && git clean -f',
         before: {
           kind: 'graph',
           commits: [
-            { id: 'A', message: 'Initial commit', parents: [], lane: 'main', refs: ['checkpoint'] },
+            { id: 'A', message: 'feat: sort notes A to Z', parents: [], lane: 'main', refs: ['checkpoint'] },
             { id: 'J1', message: 'refactor: move notes to store', parents: ['A'], lane: 'main' },
             { id: 'J2', message: 'refactor: rewire app', parents: ['J1'], lane: 'main', refs: ['HEAD → main'] },
           ],
@@ -137,7 +209,7 @@ export const lesson9: Lesson = {
         after: {
           kind: 'graph',
           commits: [
-            { id: 'A', message: 'Initial commit', parents: [], lane: 'main', refs: ['HEAD → main', 'checkpoint'] },
+            { id: 'A', message: 'feat: sort notes A to Z', parents: [], lane: 'main', refs: ['HEAD → main', 'checkpoint'] },
             { id: 'J1', message: 'refactor: move notes to store', parents: ['A'], lane: 'main', ghost: true },
             { id: 'J2', message: 'refactor: rewire app', parents: ['J1'], lane: 'main', ghost: true },
           ],
@@ -146,42 +218,84 @@ export const lesson9: Lesson = {
         },
       },
       remember: 'Commit and mark a checkpoint before every agent run.',
+      examples: [
+        {
+          run: 'git log --oneline checkpoint..main',
+          output: '1a85d8d refactor: rewire app\nda65f79 refactor: move notes to store',
+          note: 'Mission 9.4: the two commits the bot made after the checkpoint. git status adds a modified app.ts and an untracked scratch.ts.',
+        },
+        {
+          run: 'git reset --hard checkpoint',
+          output: 'HEAD is now at 276ed0b feat: sort notes A to Z',
+          note: 'main and every tracked file are back at the checkpoint. scratch.ts is still on disk: git never tracked it, so reset leaves it alone.',
+        },
+        {
+          run: 'git clean -n',
+          output: 'Would remove scratch.ts',
+          note: 'Dry run: the list of untracked files clean would delete. Read it before you run the real thing.',
+        },
+        {
+          run: 'git clean -f',
+          output: 'Removing scratch.ts',
+          note: 'The folder now matches the checkpoint exactly. Add -d for untracked folders.',
+        },
+      ],
     },
     {
       kind: 'concept',
       id: 'worktrees',
       title: 'One worktree per agent',
       body:
-        "Two agents in one folder share one working directory and one HEAD. When agent A switches to its branch, agent B's files change under it; when both edit app.ts, one silently overwrites the other. Running agents in parallel needs separate folders.\n\n" +
-        "`git worktree add ../nova-tags agent/tags` checks `agent/tags` out in a sibling folder that shares the same `.git` database: same commits, same branches, same remotes, no second clone. Each agent gets its own worktree, and your main folder keeps `main` checked out the whole time. Some agent CLIs do this for you (for example `claude --worktree tags`).\n\n" +
-        "A branch can be checked out in only one worktree at a time; git refuses a second one with \"already used by worktree\". That rule is what keeps two agents from committing to the same branch.\n\n" +
-        "From the main folder you can act on another worktree without `cd`: `git -C ../nova-tags commit -am \"fix: sort tags A to Z\"`. Mission 9.5 has you fix one agent's branch that way, merge both, and remove the worktrees.",
+        'Two agents in one folder share one working directory and one HEAD. When agent A switches branch, agent B\'s files change under it; when both edit app.ts, one silently overwrites the other.\n\n' +
+        'A worktree is another folder checked out from the same repository: same commits, branches and remotes, no second clone. Each agent gets its own, and your main folder keeps `main` checked out the whole time. Some agent CLIs create them for you (for example `claude --worktree tags`).\n\n' +
+        'A branch can be checked out in only one worktree at a time. That rule is what keeps two agents from committing to the same branch.',
       diagram: {
         kind: 'flow',
         nodes: [
           { id: 'git', label: '.git (shared)', detail: 'commits, branches, remotes', row: 1 },
           { id: 'main', label: 'nova/', detail: 'main - you', row: 0 },
-          { id: 'tags', label: '../nova-tags/', detail: 'agent/tags - agent 1', row: 0 },
-          { id: 'theme', label: '../nova-theme/', detail: 'agent/theme - agent 2', row: 0 },
+          { id: 'tags', label: '../nova-tags/', detail: 'agent/tags', row: 0 },
+          { id: 'theme', label: '../nova-theme/', detail: 'agent/theme', row: 0 },
         ],
         edges: [
           { from: 'main', to: 'git' },
           { from: 'tags', to: 'git' },
           { from: 'theme', to: 'git' },
         ],
-        caption: 'Three folders, three branches, one repository. A commit in any folder is visible from all of them.',
+        caption: 'Mission 9.5: three folders, three branches, one repository. A commit in any folder is visible from all of them.',
       },
       remember: 'One agent, one branch, one worktree.',
+      examples: [
+        {
+          run: 'git worktree add ../nova-tags agent/tags',
+          output: "Preparing worktree (checking out 'agent/tags')\nHEAD is now at 362c35c feat: tag list",
+          note: 'A sibling folder with agent/tags checked out. This folder stays on main. Do the same for agent/theme.',
+        },
+        {
+          run: 'git worktree list',
+          output: '.../nova        121e05e [main]\n.../nova-tags   362c35c [agent/tags]\n.../nova-theme  1b22311 [agent/theme]',
+          note: 'Three folders, each with its own branch, all reading and writing the same .git.',
+        },
+        {
+          run: 'git switch agent/tags',
+          output: "fatal: 'agent/tags' is already used by worktree at '.../nova-tags'",
+          note: 'Git refuses to check one branch out twice. Work on it where it lives instead.',
+        },
+        {
+          run: 'git -C ../nova-tags commit -am "fix: sort tags A to Z"',
+          output: '[agent/tags 7ead548] fix: sort tags A to Z\n 1 file changed, 1 insertion(+), 1 deletion(-)',
+          note: '-C runs git in the other folder without cd, after tags.ts there was fixed. The commit is on agent/tags, ready to merge from here.',
+        },
+      ],
     },
     {
       kind: 'concept',
       id: 'worktree-details',
       title: 'Living with worktrees',
       body:
-        "A new worktree contains only tracked files. Untracked and ignored files stay behind: `.env`, `node_modules/`, build output, local databases. So each worktree needs its own setup: copy or link `.env`, run `npm ci`. A setup script in the repo makes that one command.\n\n" +
-        "Running apps clash. Two dev servers both want port 3000, and two test runs against one local database corrupt each other's data. Give each worktree its own port (`PORT=3001`) and its own database name or Docker Compose project name.\n\n" +
-        "Keep agent branches fresh. Worktrees share remotes, so one `git fetch origin` updates `origin/main` for all of them; then in the agent's worktree run `git rebase origin/main` (or merge it) and rerun the tests before opening or updating the PR.\n\n" +
-        "Clean up when the task is merged: `git worktree remove ../nova-tags`. It refuses if the folder has modified or untracked files, which protects unsaved work; `--force` overrides. If you deleted a worktree folder by hand, `git worktree prune` forgets it. A branch cannot be deleted while a worktree has it checked out.",
+        'A new worktree contains only tracked files. `.env`, `node_modules/` and build output stay behind, so each worktree needs its own setup (copy `.env`, run `npm ci`), and its own port and database name if it runs the app.\n\n' +
+        'Worktrees share remotes, so one `git fetch origin` updates `origin/main` for all of them; then rebase the agent branch onto it and rerun the tests before updating the PR. Remove a worktree when its task is merged; a branch cannot be deleted while a worktree has it checked out.\n\n' +
+        'Worktrees stop agents from overwriting each other while they work, not from editing the same lines. That conflict appears when you merge the second branch (mission 9.8), and you resolve it like any other.',
       diagram: {
         kind: 'code',
         title: 'A worktree for one agent task',
@@ -195,16 +309,37 @@ export const lesson9: Lesson = {
           '$ cd ../nova && git worktree remove ../nova-tags && git branch -d agent/tags',
       },
       remember: 'Worktrees share history, not untracked files, ports or databases.',
+      examples: [
+        {
+          run: 'ls -a .env ../nova-tags/.env',
+          output: 'ls: ../nova-tags/.env: No such file or directory\n.env',
+          note: 'The key exists here but not in the new worktree: .env is ignored, so checkout never copies it. cp .env ../nova-tags/ fixes it.',
+        },
+        {
+          run: 'git worktree remove ../nova-theme',
+          output: "fatal: '../nova-theme' contains modified or untracked files, use --force to delete it",
+          note: 'A stray file was left in that folder. Git protects unsaved work; look before you add --force.',
+        },
+        {
+          run: 'git merge agent/sort-date',
+          output: 'Auto-merging sort.ts\nCONFLICT (content): Merge conflict in sort.ts\nAutomatic merge failed; fix conflicts and then commit the result.',
+          note: 'Mission 9.8: agent/sort-title merged cleanly, but both agents rewrote the same line of sort.ts in their own worktrees.',
+        },
+        {
+          run: 'cat sort.ts',
+          output: '<<<<<<< HEAD\nSort agent A: by title.\n=======\nSort agent B: by date.\n>>>>>>> agent/sort-date',
+          note: 'Write one line that keeps both ("Sort: by title, then by date."), then git add sort.ts and git commit --no-edit.',
+        },
+      ],
     },
     {
       kind: 'concept',
       id: 'agent-prs',
       title: 'Agent commits, pull requests, cloud agents and CI',
       body:
-        "Agents usually commit with your identity and add a trailer so the history says who helped: `Co-Authored-By: Claude <noreply@anthropic.com>` makes GitHub show both authors on the commit. Agent branches tend to have many small \"try again\" commits; squash-merging the PR turns them into one clean commit on `main`.\n\n" +
-        "Agents open pull requests the same way you do: `gh pr create --draft --fill` from the terminal, or through the GitHub MCP server, which gives the agent tools such as create pull request and read CI results. A draft PR is the right default: it says \"ready for a human to look\", not \"ready to merge\".\n\n" +
-        "Cloud or background agents (Claude Code on the web, Copilot coding agent, Codex, Cursor background agents, an `@claude` mention handled by a GitHub Action) run in a fresh VM: they clone the repo, work on a branch, push it and open a PR. They never touch your laptop, so the PR is your only interface: review it like a stranger's.\n\n" +
-        'Agents can also fix CI: read the failure with `gh run view --log-failed`, reproduce it locally, push a fix commit. Watch what they change: the classic bad fix makes the build green by deleting, skipping or loosening the failing test.',
+        'Agents usually commit with your identity and add a `Co-authored-by` trailer, which GitHub shows as a second author. Agent branches collect many small "try again" commits; squash-merging the PR turns them into one clean commit on `main`.\n\n' +
+        'Agents open pull requests like you do, with `gh` or through the GitHub MCP server. A draft PR is the right default: ready for a human to look, not ready to merge. Cloud agents (Claude Code on the web, Copilot coding agent, Codex, an `@claude` mention handled by a GitHub Action) clone the repo in a fresh VM, push a branch and open a PR, so the PR is your only interface.\n\n' +
+        'Agents can also fix CI from the failure log. Watch what they change: the classic bad fix makes the build green by deleting, skipping or loosening the failing test.',
       diagram: {
         kind: 'flow',
         nodes: [
@@ -226,44 +361,79 @@ export const lesson9: Lesson = {
         caption: 'A background agent works like a remote teammate: branch, PR, CI loop, human review.',
       },
       remember: 'Agents propose with draft PRs; humans decide with reviews.',
+      examples: [
+        {
+          run: 'git commit -m "feat: export notes to CSV" --trailer "Co-authored-by: Claude <noreply@anthropic.com>"',
+          output: '[agent/csv-export 2e8687e] feat: export notes to CSV\n 1 file changed, 1 insertion(+)\n create mode 100644 export.ts',
+          note: '--trailer appends a Key: value line at the end of the message, the way agents credit themselves.',
+        },
+        {
+          run: 'git log -1 --format="%an <%ae>%n%(trailers:key=Co-authored-by,valueonly)"',
+          output: 'Alex Martin <alex@nova.dev>\nClaude <noreply@anthropic.com>',
+          note: 'You are the author; the agent is recorded as co-author. Anyone can find agent-assisted commits later.',
+        },
+        {
+          run: 'gh pr create --draft --fill',
+          note: 'Opens a draft pull request from the pushed branch, title and body filled from the commits. GitHub prints its URL; nothing merges until a human approves.',
+        },
+      ],
     },
     {
       kind: 'concept',
       id: 'review',
       title: 'Reading an agent diff: red flags',
       body:
-        "Never merge an agent diff you have not read. Start wide, then zoom: `git diff main...agent/x --stat` for the list of files, `git log -p main..agent/x` for each commit with its patch, `git diff` and `git diff --staged` for uncommitted work.\n\n" +
-        "Look for what should not be there. Files outside the task. Deleted, skipped or weakened tests (an `it.skip`, a loosened assertion). Secrets: `.env`, keys, tokens. Lockfile churn when no dependency was added. Whole files reformatted, which hides the real change. New dependencies nobody asked for.\n\n" +
-        "Keep the good, drop the bad. Stage only what belongs to the task (`git add notes.ts tests/sort.test.ts`), choose hunk by hunk with `git add -p` when a file mixes both, and put the rest back with `git restore app.ts package-lock.json`. `git restore --source=main <file>` brings back a file as `main` has it, such as a test the agent deleted, and `git rm --cached .env` stops tracking a file while leaving it on disk.\n\n" +
-        'A secret that reached a commit is leaked even if a later commit removes it: rotate it, then clean up.',
+        'Never merge an agent diff you have not read. Start wide with the list of files, then read each commit with its patch.\n\n' +
+        'Look for what should not be there: files outside the task, deleted or skipped tests (an `it.skip`, a loosened assertion), secrets such as `.env`, lockfile churn with no new dependency, whole files reformatted, dependencies nobody asked for.\n\n' +
+        'Fix it with git before merging: bring a deleted file back as `main` has it, untrack a secret without deleting it from disk, and ignore it. A secret that reached a commit is leaked even if a later commit removes it: rotate it.',
       diagram: {
         kind: 'areas',
         files: [
-          { path: 'notes.ts', disk: 'sorted A to Z', index: 'sorted A to Z', head: 'list' },
-          { path: 'tests/sort.test.ts', disk: 'sort test', index: 'sort test', head: null },
-          { path: 'app.ts', disk: 'reformatted', index: 'notes list', head: 'notes list' },
-          { path: 'package-lock.json', disk: '340 packages', index: '12 packages', head: '12 packages' },
+          { path: 'search.ts', disk: 'Search: notes by title.', index: 'Search: notes by title.', head: 'Search: notes by title.' },
+          { path: 'tests/notes.test.ts', disk: 'Test: lists notes.', index: 'Test: lists notes.', head: null },
+          { path: '.env', disk: 'NOVA_API_KEY=sk-live-4242', index: null, head: 'NOVA_API_KEY=sk-live-4242' },
         ],
-        caption: 'Mission 9.3: stage the task (notes.ts and its test), then git restore app.ts and package-lock.json.',
+        caption: 'Mission 9.2 on agent/search, after restore and rm --cached: the test is staged again, .env stays on disk but leaves the next commit.',
       },
-      remember: 'Read the stat, read the patch, stage only the task.',
+      remember: 'Read the stat, read the patch, fix it before the merge.',
+      examples: [
+        {
+          run: 'git diff main...agent/search --stat',
+          output: ' .env                | 1 +\n search.ts           | 1 +\n tests/notes.test.ts | 1 -\n 3 files changed, 2 insertions(+), 1 deletion(-)',
+          note: 'Asked for search; also got a deleted test and a committed .env holding a live key.',
+        },
+        {
+          run: 'git restore --source=main --staged --worktree tests/notes.test.ts && git rm --cached .env',
+          output: "rm '.env'",
+          note: 'On agent/search: the test comes back exactly as main has it, and .env leaves the index but stays on disk.',
+        },
+        {
+          run: 'echo ".env" >> .gitignore && git status --short',
+          output: 'D  .env\n M .gitignore\nA  tests/notes.test.ts',
+          note: 'Staged: .env deleted from the repo, the test added back. git add .gitignore, commit, then merge into main.',
+        },
+        {
+          run: 'git check-ignore -v .env',
+          output: '.gitignore:2:.env\t.env',
+          note: 'Proof that .env is ignored from now on, and by which line. The key is still in the bot\'s first commit: rotate it.',
+        },
+      ],
     },
     {
       kind: 'concept',
       id: 'undo-ladder',
       title: 'Undoing agent changes, from small to big',
       body:
-        "Pick the smallest tool that covers the damage. Uncommitted edits to one file: `git restore <file>`. All uncommitted edits: `git restore .` plus `git clean -fd` for new files. Commits on an agent branch you do not want: delete the branch, or `git reset --hard checkpoint`.\n\n" +
-        "Already pushed to a shared branch? Do not rewrite it: `git revert <sha>` adds a commit that undoes the change, and everyone else's history stays valid. For a merged PR use `git revert -m 1 <merge-sha>`.\n\n" +
-        "Lost something? `git reflog` lists every position HEAD has had, including commits a reset left behind; `git branch rescue <sha>` brings one back.\n\n" +
-        'The agent committed straight to `main` (mission 9.6)? Branch first, then reset: `git branch agent/fix` keeps its commits under a name, and `git reset --hard HEAD~2` moves `main` back. Nothing is lost, and the work can now go through review.',
+        'Pick the smallest tool that covers the damage. Uncommitted edits: `git restore` the files (and stage only what you keep). Local commits you do not want: delete the branch or reset it. Commits already pushed to a shared branch: `git revert`, which adds an undo commit and keeps everyone else\'s history valid.\n\n' +
+        'The agent committed straight to `main`? Branch first, then reset: the new branch keeps its commits, and `main` steps back. Nothing is lost, and the work can go through review.\n\n' +
+        'Lost something anyway? The reflog lists every position HEAD has had, including commits a reset left behind.',
       diagram: {
         kind: 'before-after',
         command: 'git branch agent/fix && git reset --hard HEAD~2',
         before: {
           kind: 'graph',
           commits: [
-            { id: 'A', message: 'Initial commit', parents: [], lane: 'main' },
+            { id: 'A', message: "Merge branch 'agent/theme'", parents: [], lane: 'main' },
             { id: 'F1', message: 'fix: search ignores case', parents: ['A'], lane: 'main' },
             { id: 'F2', message: 'test: search ignores case', parents: ['F1'], lane: 'main', refs: ['HEAD → main'] },
           ],
@@ -272,59 +442,106 @@ export const lesson9: Lesson = {
         after: {
           kind: 'graph',
           commits: [
-            { id: 'A', message: 'Initial commit', parents: [], lane: 'main', refs: ['HEAD → main'] },
+            { id: 'A', message: "Merge branch 'agent/theme'", parents: [], lane: 'main', refs: ['HEAD → main'] },
             { id: 'F1', message: 'fix: search ignores case', parents: ['A'], lane: 'agent/fix' },
             { id: 'F2', message: 'test: search ignores case', parents: ['F1'], lane: 'agent/fix', refs: ['agent/fix'] },
           ],
           head: 'A',
         },
-        caption: 'The commits did not move: a new label holds them, and main steps back.',
+        caption: 'Mission 9.6: the commits did not move. A new label holds them, and main steps back.',
       },
       remember: 'restore for files, reset for local commits, revert for pushed ones, reflog when lost.',
+      examples: [
+        {
+          run: 'git status --short',
+          output: ' M app.ts\n M notes.ts\n M package-lock.json\n?? tests/sort.test.ts',
+          note: 'Mission 9.3: you asked for a sort. notes.ts and the new test are the task; app.ts and the lockfile are not.',
+        },
+        {
+          run: 'git restore app.ts package-lock.json',
+          note: 'No output. Both files are back as the last commit has them. Then git add notes.ts tests/sort.test.ts and commit only the task.',
+        },
+        {
+          run: 'git branch agent/fix && git reset --hard HEAD~2',
+          output: "HEAD is now at 2717276 Merge branch 'agent/theme'",
+          note: "Mission 9.6: agent/fix keeps the bot's two commits, main is back where it was. git log --oneline main..agent/fix lists both.",
+        },
+        {
+          run: 'git reflog -4',
+          output:
+            "2717276 HEAD@{0}: reset: moving to HEAD~2\n6a9adaa HEAD@{1}: commit: test: search ignores case\ndd532ff HEAD@{2}: commit: fix: search ignores case\n2717276 HEAD@{3}: merge agent/theme: Merge made by the 'ort' strategy.",
+          note: 'Had you reset without the branch, 6a9adaa would still be listed here (for 30 days by default): git branch agent/fix 6a9adaa recovers it.',
+        },
+      ],
     },
     {
       kind: 'concept',
       id: 'agent-pr-review',
       title: 'Reviewing agent PRs, stacking them, and giving good context',
       body:
-        "To test an agent's PR, run it: `gh pr checkout 42` fetches the PR branch (even from a fork) and switches to it; `gh pr checkout 42 --worktree ../pr-42` puts it in its own folder so your work stays untouched. Then run the tests, click through the app, and leave the review with `gh pr review 42 --request-changes -b \"...\"` or `--approve`.\n\n" +
-        "Big agent tasks produce big diffs that nobody reviews well. Split them into a stack: PR 1 adds the storage layer, PR 2 (based on PR 1's branch) the API, PR 3 the UI. Each is small enough to read. When PR 1 merges, rebase the rest onto `main` (`git rebase --update-refs` moves every branch in the stack at once); Graphite, git-town and spr automate the bookkeeping (level 7 shows their commands).\n\n" +
-        "Agents do better git work when you hand them git context: the base branch, the issue, the last few commits (`git log --oneline -10`), the exact failing CI log, which files are in scope and which are not. Ask for small commits with Conventional messages, a draft PR, and no pushes to `main`.\n\n" +
-        'A good prompt names the branch and the boundary: \"On agent/tags, fix the tag sort in tags.ts only; add a test; do not touch package-lock.json.\"',
+        'To test an agent\'s PR, run it: `gh pr checkout` fetches the PR branch (even from a fork) and switches to it, and `--worktree` puts it in its own folder. Run the tests, click through the app, then approve or request changes.\n\n' +
+        'Big tasks produce diffs nobody reviews well. Split them into a stack: storage, then API on top, then UI on top, one small PR each. When the base moves, `git rebase --update-refs` moves every branch in the stack at once. For the capstone, the same idea in reverse: cherry-pick only the agent commits you trust onto a fresh branch from `main`.\n\n' +
+        'Agents do better git work with git context: the base branch, the issue, recent commits, the exact CI log, which files are in scope. A good prompt names the branch and the boundary: "On agent/tags, fix the tag sort in tags.ts only; add a test; do not touch package-lock.json."',
       diagram: {
         kind: 'graph',
         commits: [
-          { id: 'A', message: 'Initial commit', parents: [], lane: 'main', refs: ['main'] },
+          { id: 'A', message: 'docs: add a README', parents: [], lane: 'main', refs: ['main'] },
           { id: 'S1', message: 'feat(store): SQLite storage', parents: ['A'], lane: 'agent/store', refs: ['agent/store (PR 1)'] },
           { id: 'S2', message: 'feat(api): notes endpoints', parents: ['S1'], lane: 'agent/api', refs: ['agent/api (PR 2)'] },
           { id: 'S3', message: 'feat(ui): notes screen', parents: ['S2'], lane: 'agent/ui', refs: ['HEAD → agent/ui (PR 3)'] },
         ],
         head: 'S3',
-        caption: 'A stack: each PR targets the branch below it, so each diff stays small.',
+        caption: 'A stack after git rebase --update-refs main: each PR targets the branch below it, so each diff stays small.',
       },
       remember: 'Check out the PR, run it, review small pieces.',
+      examples: [
+        {
+          run: 'gh pr checkout 42',
+          note: 'Fetches the branch behind PR #42 and switches to it, so you can run the tests yourself instead of trusting a green badge.',
+        },
+        {
+          run: 'git log --oneline main..agent/ui',
+          output: '5048be2 feat(ui): notes screen\n10b8220 feat(api): notes endpoints\n82523e5 feat(store): SQLite storage',
+          note: "The stack: three agent commits on three branches, each one a reviewable PR. main got a README commit since they branched.",
+        },
+        {
+          run: 'git rebase --update-refs main',
+          output:
+            'Successfully rebased and updated refs/heads/agent/ui.\nUpdated the following refs with --update-refs:\n\trefs/heads/agent/api\n\trefs/heads/agent/store',
+          note: 'Run on agent/ui: one rebase replayed the stack on main and moved the two lower branches with it.',
+        },
+        {
+          run: 'git log --oneline --decorate -4',
+          output:
+            '4b55ccd (HEAD -> agent/ui) feat(ui): notes screen\nf68e915 (agent/api) feat(api): notes endpoints\n8137a56 (agent/store) feat(store): SQLite storage\n4854b6c (main) docs: add a README',
+          note: 'Each branch label still sits on its own commit, now on top of main. Push them with --force-with-lease and the three PRs update.',
+        },
+      ],
     },
     {
       kind: 'commands',
       id: 'commands',
       title: 'Commands for working with agents',
       rows: [
-        { command: 'git diff main...agent/x --stat', does: 'Files an agent branch changed since it left main.' },
-        { command: 'git log -p main..agent/x', does: 'Each agent commit with its patch.' },
-        { command: 'git merge agent/csv-export', does: 'Bring a reviewed agent branch into main.' },
-        { command: 'git add <file>  /  git add -p', does: 'Stage only the part of the agent work you keep.' },
-        { command: 'git restore app.ts', does: 'Throw away uncommitted edits to a file.', danger: true },
-        { command: 'git restore --source=main --staged --worktree tests/notes.test.ts', does: 'Bring back a file exactly as main has it (e.g. a deleted test).' },
-        { command: 'git rm --cached .env', does: 'Stop tracking a file but keep it on disk; then add it to .gitignore.' },
-        { command: 'git branch checkpoint', does: 'Mark a safe spot before an agent run.' },
-        { command: 'git reset --hard checkpoint', does: 'Move the branch and all tracked files back to the checkpoint.', danger: true },
-        { command: 'git clean -n  /  git clean -f', does: 'List, then delete, untracked files the agent left behind.', danger: true },
-        { command: 'git worktree add ../nova-tags agent/tags', does: 'Check an existing branch out in its own folder (-b creates a new branch).' },
-        { command: 'git -C ../nova-tags commit -am "fix: sort tags A to Z"', does: 'Run git in another worktree without cd.' },
-        { command: 'git worktree list  /  git worktree remove ../nova-tags', does: 'See every worktree; remove one when its task is merged.' },
-        { command: 'git branch agent/fix && git reset --hard HEAD~2', does: 'Move an agent\'s commits off main: name them first, then step main back.', danger: true },
-        { command: 'git fetch origin && git rebase origin/main', does: 'Bring an agent branch up to date before a PR.' },
-        { command: 'gh pr checkout 42 [--worktree ../pr-42]', does: 'Check out an agent PR locally to run and test it.' },
+        { command: 'git log --author=bot --oneline --all', does: 'Every commit an agent made, on any branch.', example: 'git log --author=bot --oneline --all' },
+        { command: 'git diff main...BRANCH --stat', does: 'Files an agent branch changed since it left main.', example: 'git diff main...agent/csv-quick --stat' },
+        { command: 'git log -p main..BRANCH', does: 'Each agent commit with its patch.', example: 'git log -p main..agent/search' },
+        { command: 'git merge BRANCH', does: 'Bring a reviewed agent branch into main.', example: 'git merge agent/csv-export' },
+        { command: 'git add FILE  /  git add -p', does: 'Stage only the part of the agent work you keep.', example: 'git add notes.ts tests/sort.test.ts' },
+        { command: 'git restore FILE', does: 'Throw away uncommitted edits to a file.', example: 'git restore app.ts package-lock.json', danger: true },
+        { command: 'git restore --source=main --staged --worktree FILE', does: 'Bring back a file exactly as main has it (e.g. a deleted test).', example: 'git restore --source=main --staged --worktree tests/notes.test.ts' },
+        { command: 'git rm --cached FILE', does: 'Stop tracking a file but keep it on disk; then add it to .gitignore.', example: 'git rm --cached .env' },
+        { command: 'git check-ignore -v FILE', does: 'Show which .gitignore line ignores a file.', example: 'git check-ignore -v .claude/settings.local.json .env' },
+        { command: 'git branch checkpoint', does: 'Mark a safe spot before an agent run.', example: 'git branch checkpoint' },
+        { command: 'git reset --hard checkpoint', does: 'Move the branch and all tracked files back to the checkpoint.', example: 'git reset --hard checkpoint', danger: true },
+        { command: 'git clean -n  /  git clean -f', does: 'List, then delete, untracked files the agent left behind.', example: 'git clean -n', danger: true },
+        { command: 'git worktree add PATH BRANCH', does: 'Check an existing branch out in its own folder (-b creates a new branch).', example: 'git worktree add ../nova-tags agent/tags' },
+        { command: 'git -C PATH COMMAND', does: 'Run git in another worktree without cd.', example: 'git -C ../nova-tags commit -am "fix: sort tags A to Z"' },
+        { command: 'git worktree list  /  git worktree remove PATH', does: 'See every worktree; remove one when its task is merged.', example: 'git worktree remove ../nova-tags' },
+        { command: 'git branch NEW && git reset --hard HEAD~N', does: "Move an agent's commits off main: name them first, then step main back.", example: 'git branch agent/fix && git reset --hard HEAD~2', danger: true },
+        { command: 'git config core.hooksPath DIR', does: 'Run hooks from a committed folder, so the whole team shares them.', example: 'git config core.hooksPath .githooks' },
+        { command: 'git rebase --update-refs BASE', does: 'Rebase a stack of agent branches and move every branch in it.', example: 'git rebase --update-refs main' },
+        { command: 'gh pr checkout NUMBER [--worktree PATH]', does: 'Check out an agent PR locally to run and test it.', example: 'gh pr checkout 42' },
       ],
     },
     {
@@ -334,7 +551,7 @@ export const lesson9: Lesson = {
       items: [
         {
           mistake: 'The agent committed to main.',
-          fix: 'Not pushed: git branch agent/fix, then git reset --hard HEAD~N. Pushed: git revert the commits. Prevent it with permissions and branch protection.',
+          fix: 'Not pushed: git branch agent/fix, then git reset --hard HEAD~2 (or however many). Pushed: git revert the commits. Prevent it with permissions and branch protection.',
         },
         {
           mistake: 'The agent branch is far behind main and the PR conflicts.',
@@ -342,11 +559,12 @@ export const lesson9: Lesson = {
         },
         {
           mistake: 'Two agents edited the same files.',
-          fix: 'Merge one branch first, then rebase the other onto main and resolve. Next time split tasks by area and give each agent its own worktree.',
+          fix: 'Merge one branch first, then merge (or rebase) the other and resolve, keeping what both meant. Next time split tasks by area and give each agent its own worktree.',
         },
         {
           mistake: 'An agent force-pushed over your commits on a shared branch.',
-          fix: 'git fetch, then compare: git log main..origin/main shows what the agent pushed, git log origin/main..main shows your commits it replaced (your local branch, or git reflog, still has them). Rebase or cherry-pick your commits onto the new origin/main, run the tests, then git push --force-with-lease (after the rebase it is a fast-forward anyway). Do not push your old tip straight back: before the fetch the lease is rejected as "stale info", because origin/main still remembers your tip, not the agent\'s; after the fetch it goes through and silently discards the agent\'s commits. Then deny push --force for the agent and block force pushes on the server.',
+          fix:
+            'git fetch, then compare: git log main..origin/main shows what the agent pushed, git log origin/main..main shows your commits it replaced (your local branch, or git reflog, still has them). Rebase or cherry-pick your commits onto the new origin/main, run the tests, then push. Do not push your old tip straight back with --force-with-lease: before the fetch it is rejected as "stale info"; after the fetch it goes through and silently discards the agent\'s commits. Then deny push --force for the agent and block force pushes on the server.',
         },
         {
           mistake: 'The agent committed .env or node_modules/.',
@@ -361,6 +579,10 @@ export const lesson9: Lesson = {
           fix: '403: the token lacks Contents write (or the workflow scope for workflow files). Protected branch: push a branch and open a PR. publickey: the remote is SSH but there is no key; switch to HTTPS with gh auth setup-git or add a key.',
         },
         {
+          mistake: 'git branch -d agent/tags fails: "cannot delete branch \'agent/tags\' used by worktree".',
+          fix: 'Remove the worktree first (git worktree remove ../nova-tags), then delete the branch. If you deleted the folder by hand, git worktree prune forgets it.',
+        },
+        {
           mistake: 'A new worktree fails to start: missing .env, missing modules, port already in use.',
           fix: 'Untracked files are not copied. Copy .env, run npm ci, and give the worktree its own PORT and database.',
         },
@@ -371,10 +593,9 @@ export const lesson9: Lesson = {
       id: 'keep-practising',
       title: 'Keep practising',
       body:
-        'You now have the model (snapshots, branches as labels, the index as the next commit, remotes that sync only when asked, the reflog as a safety net) and the commands behind every button and every agent workflow in this game. Fluency comes from repetition, so keep a few places to practise.\n\n' +
-        'Learn Git Branching draws the commit graph live while you type, with levels on rebasing, cherry-picking and remotes. Oh My Git! is a free game that plays real Git commands as cards on a live repository. GitHub Skills runs short courses inside a repository of your own, where Actions workflows check each step you commit, PRs and Actions included.\n\n' +
-        'For depth and rescue: Pro Git is the free official book (chapter 10, on internals, finishes what level 6 started), and Oh Shit, Git!?! is one page of plain-English fixes for the classic messes, recipes you have now run yourself.\n\n' +
-        'Above all, keep a throwaway practice repository: a fresh `git init ~/git-sandbox`, or the private gitquest-sandbox that level 11 creates on GitHub. Before you run an unfamiliar command on real work, especially an agent\'s suggestion with reset, rebase, push --force or filter-repo, try it there first, compare `git log --oneline --graph --all` before and after, and let the reflog catch you if it goes wrong.',
+        'You now have the model (snapshots, branches as labels, the index as the next commit, remotes that sync only when asked, the reflog as a safety net) and the commands behind every button and every agent workflow in this game. Fluency comes from repetition.\n\n' +
+        'Learn Git Branching draws the commit graph live while you type. Oh My Git! plays real git commands as cards. GitHub Skills runs short courses inside a repository of your own. Pro Git is the free official book, and Oh Shit, Git!?! is one page of fixes for the classic messes.\n\n' +
+        "Above all, keep a throwaway practice repository. Before you run an unfamiliar command on real work, especially an agent's suggestion with reset, rebase, push --force or filter-repo, try it there first, compare `git log --oneline --graph --all` before and after, and let the reflog catch you if it goes wrong.",
       diagram: {
         kind: 'code',
         title: 'Where to practise next',
@@ -383,11 +604,16 @@ export const lesson9: Lesson = {
           'Oh My Git!            ohmygit.org                Git as a card game\n' +
           'GitHub Skills         skills.github.com          courses in your own repository\n' +
           'Pro Git               git-scm.com/book           the free official book\n' +
-          'Oh Shit, Git!?!       ohshitgit.com              fixes for classic messes\n' +
-          '\n' +
-          '$ git init ~/git-sandbox     # try it here before you try it on real work',
+          'Oh Shit, Git!?!       ohshitgit.com              fixes for classic messes',
       },
       remember: 'Try unfamiliar commands in a throwaway repo first, and read the graph before and after.',
+      examples: [
+        {
+          run: 'git init git-sandbox',
+          output: 'Initialized empty Git repository in .../git-sandbox/.git/',
+          note: 'A repository nobody depends on. Copy a messy situation into it and try the fix there first.',
+        },
+      ],
     },
   ],
   quiz: [
@@ -405,34 +631,48 @@ export const lesson9: Lesson = {
         "With three dots, git diff compares the merge base with the branch tip, so main's newer commits do not appear. A two-dot git diff main agent/csv-export would also show Lea's work undone, which is misleading when reviewing an agent.",
     },
     {
+      id: 'q-stat-read',
+      question: 'git diff main...agent/csv-quick --stat prints "app.ts | 2 +-", "export.ts | 1 +" and "notes.ts | 1 -". The task was a CSV export. What do you do?',
+      options: [
+        { id: 'a', text: 'Merge it: export.ts is there, and the rest is the agent tidying up.' },
+        { id: 'b', text: 'Leave it unmerged: it rewrote app.ts and deleted notes.ts, which the task never asked for. Merge the focused branch instead.' },
+        { id: 'c', text: 'Merge it, then revert notes.ts later.' },
+        { id: 'd', text: 'Delete main and keep agent/csv-quick.' },
+      ],
+      correct: 'b',
+      explanation:
+        'The stat is the fastest red-flag check: files outside the task, and a 1 - line meaning a whole file was removed. Merging first and repairing later puts unreviewed changes on main.',
+    },
+    {
       id: 'q-rewind',
       question: "During a run, the agent edited app.ts with its edit tool and ran rm notes.ts in the shell. You use the agent's rewind. What is restored?",
       options: [
         { id: 'a', text: 'Both files, because rewind restores the whole folder.' },
-        { id: 'b', text: 'app.ts, but probably not notes.ts: rewind tracks the agent\'s file edits, not what shell commands did.' },
+        { id: 'b', text: "app.ts, but probably not notes.ts: rewind tracks the agent's file edits, not what shell commands did." },
         { id: 'c', text: 'Neither: rewind only restores the conversation.' },
         { id: 'd', text: 'Both, and it also removes any commits the agent made.' },
       ],
       correct: 'b',
       explanation:
-        'Agent checkpoints record the edits made through the agent\'s own edit tools. Deletions, moves, installs and commits done in the shell are outside them. A git checkpoint (git branch checkpoint, then reset --hard and clean) covers every tracked file.',
+        "Agent checkpoints record the edits made through the agent's own edit tools. Deletions, moves, installs and commits done in the shell are outside them. A git checkpoint (git branch checkpoint, then reset --hard and clean) covers every tracked file.",
     },
     {
       id: 'q-worktree-env',
-      question: 'You run git worktree add ../nova-tags agent/tags, and the agent there says the API key is missing and the dependencies are not installed. Why?',
+      question: 'Right after git worktree add ../nova-tags agent/tags, you run ls -a .env ../nova-tags/.env. It prints "ls: ../nova-tags/.env: No such file or directory" and ".env". Why?',
       options: [
         { id: 'a', text: 'The worktree has its own empty .git, so it needs a fresh clone first.' },
-        { id: 'b', text: 'A worktree only contains tracked files; .env and node_modules/ are ignored, so they stay in the original folder.' },
+        { id: 'b', text: 'A worktree is a checkout of tracked files; .env is ignored, so it stays in the original folder. Copy it over.' },
         { id: 'c', text: 'agent/tags was created before .env existed.' },
         { id: 'd', text: 'Worktrees copy everything but hide dotfiles.' },
       ],
       correct: 'b',
       explanation:
-        'git worktree add checks out the commit, which only holds tracked files. Ignored and untracked files must be set up per worktree: copy .env, run npm ci. The history is shared, the folder contents are not.',
+        'git worktree add checks out a commit, which only holds tracked files. Ignored and untracked files (.env, node_modules/) must be set up per worktree. The history is shared, the folder contents are not.',
     },
     {
       id: 'q-lease-stale',
-      question: 'Nova Bot force-pushed main on origin, replacing your commit X with its commit Y. You have not fetched since. You run git push --force-with-lease to put X back. What happens?',
+      question:
+        'Nova Bot force-pushed main on origin, replacing your commit X with its commit Y. You have not fetched since. You run git push --force-with-lease to put X back. What happens?',
       options: [
         { id: 'a', text: 'It succeeds: X is back on origin and Y is gone.' },
         { id: 'b', text: 'It is rejected as "stale info": your origin/main still says X, but the server has Y, so the lease does not match.' },
@@ -449,7 +689,7 @@ export const lesson9: Lesson = {
       diagram: {
         kind: 'graph',
         commits: [
-          { id: 'A', message: 'Initial commit', parents: [], lane: 'main' },
+          { id: 'A', message: "Merge branch 'agent/theme'", parents: [], lane: 'main' },
           { id: 'F1', message: 'fix: search ignores case', parents: ['A'], lane: 'main' },
           { id: 'F2', message: 'test: search ignores case', parents: ['F1'], lane: 'main', refs: ['HEAD → main'] },
         ],
@@ -466,43 +706,32 @@ export const lesson9: Lesson = {
         'Name the commits first, then move main. Resetting first leaves agent/fix pointing at A (the work would only be in the reflog). Option d resets agent/fix, not main, because switch -c moved HEAD to the new branch. Revert is for pushed history and would keep the commits on main.',
     },
     {
-      id: 'q-red-flag',
-      question: 'An agent PR to fix a failing test makes CI green. Its diff: one line in sync.ts, and in tests/sync.test.ts an it( became it.skip(. What do you do?',
+      id: 'q-no-verify',
+      question:
+        'The committed pre-commit hook refuses staged .env files. The agent runs git commit --no-verify -m "feat: search notes" with .env staged. What happens?',
       options: [
-        { id: 'a', text: 'Merge: CI is green, which is what was asked.' },
-        { id: 'b', text: 'Request changes: skipping the test hides the bug; the fix must make the test pass as written.' },
-        { id: 'c', text: 'Merge and open an issue to unskip the test later.' },
-        { id: 'd', text: 'Close the PR and delete the test for good.' },
+        { id: 'a', text: 'The hook still runs and blocks the commit.' },
+        { id: 'b', text: 'The commit is created with .env in it: --no-verify skips pre-commit and commit-msg hooks.' },
+        { id: 'c', text: 'Git asks for confirmation first.' },
+        { id: 'd', text: 'Git commits everything except .env.' },
       ],
       correct: 'b',
       explanation:
-        'Deleted, skipped or weakened tests are the top red flag in agent diffs: the check goes green while the behaviour is still broken. Say so in AGENTS.md too, so the next run knows the rule.',
-    },
-    {
-      id: 'q-deny-rule',
-      question: 'Your committed settings deny Bash(git push --force:*). Why do you still protect main on GitHub against force pushes?',
-      options: [
-        { id: 'a', text: 'Because settings.json is never read by agents.' },
-        { id: 'b', text: 'Deny rules match command text, so variants like git push -f or a push from a cloud agent with your token are not covered; protection on the server applies to every push.' },
-        { id: 'c', text: 'Branch protection makes pushes faster.' },
-        { id: 'd', text: 'Because deny rules only work in settings.local.json.' },
-      ],
-      correct: 'b',
-      explanation:
-        'Local rules are a seatbelt: useful, but they only see the commands they match on one machine. Server-side protection is enforced by GitHub for every client and every token without bypass rights.',
+        'Local hooks are a seatbelt anyone can unbuckle. That is why AGENTS.md bans --no-verify, the agent settings deny it, and CI plus branch protection repeat the checks on the server.',
     },
     {
       id: 'q-settings-files',
-      question: 'Which file belongs in git?',
+      question:
+        '.claude/ holds settings.json (new, for the team) and settings.local.json (listed in .gitignore). What does git status --short show for that folder, and what does git add .claude/ stage?',
       options: [
-        { id: 'a', text: '.claude/settings.local.json with your personal allowances' },
-        { id: 'b', text: '.env with the team API key' },
-        { id: 'c', text: 'AGENTS.md with the branch and commit rules' },
-        { id: 'd', text: 'node_modules/ so the agent does not have to install' },
+        { id: 'a', text: '"?? .claude/"; git add stages settings.json only, because settings.local.json is ignored.' },
+        { id: 'b', text: 'Nothing, because one file in the folder is ignored.' },
+        { id: 'c', text: '"?? .claude/settings.local.json"; git add stages both files.' },
+        { id: 'd', text: '"?? .claude/"; git add stages both files, because ignore rules only apply to git status.' },
       ],
-      correct: 'c',
+      correct: 'a',
       explanation:
-        'Shared rules (AGENTS.md, CLAUDE.md, .claude/settings.json) are committed so every person and agent gets them. Personal settings and secrets stay local and ignored, and node_modules/ is rebuilt from the lockfile.',
+        'git status collapses a folder of untracked files into one line, and it still appears because settings.json is untracked. git add skips ignored files, so only the shared settings enter the commit.',
     },
   ],
   theoryOnly: [

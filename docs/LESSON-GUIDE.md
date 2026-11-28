@@ -23,6 +23,21 @@ English only, no npm install, no commits.
 - Plain, warm, precise English. No filler, no emoji, no marketing words. Real git behaviour only — when unsure, check
   with a real git repo in a temp dir.
 
+## Worked examples (required)
+
+Theory alone does not teach a command. Every concept slide has `examples`: 1–4 steps, run in order in the Nova repo,
+that show the slide's commands in real use. Every row of the commands slide has an `example` (a concrete invocation).
+
+- `run`: exactly what the player types, with real Nova files, branches and messages (`git add a.txt`, `git switch -c search`).
+  Never `<file>` placeholders. A shell step is fine when it sets up the next one (`echo "v3" > app.ts`).
+- `output`: the **real** output, copied from running the steps in a temp repo (`git --version` 2.4x, `GIT_PAGER=cat`,
+  a throwaway `GIT_CONFIG_GLOBAL` with user Alex Martin <alex@nova.dev>, `init.defaultBranch main`). Trim long output with
+  `...`. Omit `output` when the command prints nothing. Never invent output.
+- `note`: what just happened and why it matters, in one or two sentences, read against the output ("Only one file
+  changed: b.txt stayed out of the commit.").
+- Prefer the story the missions use. Concrete labels beat toy ones: `"Sync: local + offline cache."` or `v2` over `a v2`.
+- The body keeps the mental model; the examples carry the commands. Cut command lists out of the body once an example shows them.
+
 ## Diagram data tips
 
 - Graph commit ids are short labels ("A", "B", "M1"); `lane` sets the colour row; `refs` like `["HEAD → main"]`, `["origin/main"]`.

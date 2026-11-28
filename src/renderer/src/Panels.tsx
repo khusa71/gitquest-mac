@@ -243,7 +243,7 @@ function Connector({ r }: { r: RemoteBranchView }) {
       <span className={`small ${tone || 'muted'}`}>{label}</span>
       {paths.map((d) => (
         <svg key={d} aria-hidden="true" width="120" height="10" viewBox="0 0 120 10">
-          <path d={d} stroke="#9198a1" strokeWidth="1.5" fill="none" strokeDasharray={dashed ? '4 4' : undefined} />
+          <path d={d} style={{ stroke: 'var(--fg-muted)' }} strokeWidth="1.5" fill="none" strokeDasharray={dashed ? '4 4' : undefined} />
         </svg>
       ))}
     </div>
@@ -335,7 +335,7 @@ function StashReflogPanel({ data, commits, cls, style }: { data: PanelData; comm
 // Worktrees ---------------------------------------------------------------------
 
 const Folder = () => (
-  <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16"><path fill="#9198a1" d="M1.75 1A1.75 1.75 0 0 0 0 2.75v10.5C0 14.216.784 15 1.75 15h12.5A1.75 1.75 0 0 0 16 13.25v-8.5A1.75 1.75 0 0 0 14.25 3H7.5a.25.25 0 0 1-.2-.1l-.9-1.2C6.07 1.26 5.55 1 5 1H1.75Z" /></svg>
+  <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16"><path style={{ fill: 'var(--fg-muted)' }} d="M1.75 1A1.75 1.75 0 0 0 0 2.75v10.5C0 14.216.784 15 1.75 15h12.5A1.75 1.75 0 0 0 16 13.25v-8.5A1.75 1.75 0 0 0 14.25 3H7.5a.25.25 0 0 1-.2-.1l-.9-1.2C6.07 1.26 5.55 1 5 1H1.75Z" /></svg>
 );
 
 function WorktreesPanel({ worktrees, cls, style }: { worktrees: PanelData['worktrees'] } & PanelProps) {

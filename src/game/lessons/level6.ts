@@ -12,28 +12,53 @@ export const lesson6: Lesson = {
       id: 'objects',
       title: 'Four kinds of objects',
       body:
-        'Everything Git stores lives in `.git/objects` and is named by the hash of its content. A blob is the full content of one file, with no name and no history. A tree is a folder listing: names, modes and the hashes of blobs and subtrees. A commit points to one tree (the whole snapshot), its parent commits, the author, committer and message. An annotated tag points to a commit with a tagger and message.\n\n' +
-        'Because names come from content, identical files are stored once, and changing a single byte anywhere changes the blob hash, then the tree hash, then the commit hash. That chain is why history cannot be edited silently.\n\n' +
-        'You can read any object: `git cat-file -t <hash>` gives its type, `git cat-file -p <hash>` prints it, `git ls-tree HEAD` lists the root tree of a commit. Lea\'s deleted draft was still a blob, whole, waiting to be printed.',
+        'Everything Git stores lives in `.git/objects`, named by the hash of its content. A blob is the full content of one file, with no name and no history. A tree is a folder listing: names, modes and the hashes of blobs and subtrees. A commit points to one tree (the whole snapshot), its parents, the author and the message. An annotated tag points to a commit with a tagger and a message.\n\n' +
+        'Because the name comes from the content, identical files are stored once, and changing one byte changes the blob hash, then the tree hash, then the commit hash. That chain is why history cannot be edited silently.\n\n' +
+        'Lea saved her manifesto with `git hash-object -w draft.md` and then deleted the file. The blob is still in the object store, whole, and you can read it by its hash.',
       diagram: {
         kind: 'flow',
         nodes: [
-          { id: 'tag', label: 'tag v1.0', detail: 'object, tagger, message', row: 0 },
-          { id: 'commit', label: 'commit 9f3a', detail: 'tree, parent, author, message', row: 0 },
-          { id: 'tree', label: 'tree 4b2c', detail: 'README.md, app.ts, src/', row: 0 },
-          { id: 'blob1', label: 'blob a1f0', detail: 'README.md, whole file', row: 0 },
-          { id: 'blob2', label: 'blob 7c3e', detail: 'app.ts, whole file', row: 1 },
-          { id: 'sub', label: 'tree 2d8b', detail: 'src/ folder', row: 1 },
+          { id: 'commit', label: 'commit 19acdb0', detail: 'tree f9d009f, parent 4c04beb, "chore: normalize line endings"', row: 0 },
+          { id: 'tree', label: 'tree f9d009f', detail: '.gitattributes, README.md, app.ts, editor.ts, sync.ts', row: 0 },
+          { id: 'app', label: 'blob e7ccd0b', detail: 'app.ts, the whole file', row: 0 },
+          { id: 'sync', label: 'blob de985c5', detail: 'sync.ts, the whole file', row: 1 },
+          { id: 'draft', label: 'blob d1f56ed', detail: "Lea's draft: no tree points to it yet", row: 1 },
         ],
         edges: [
-          { from: 'tag', to: 'commit' },
           { from: 'commit', to: 'tree' },
-          { from: 'tree', to: 'blob1' },
-          { from: 'tree', to: 'blob2' },
-          { from: 'tree', to: 'sub' },
+          { from: 'tree', to: 'app' },
+          { from: 'tree', to: 'sync' },
         ],
         caption: 'A commit is a snapshot: one tree of full files, not a list of differences.',
       },
+      examples: [
+        { run: 'git cat-file -t d1f56ed', output: 'blob', note: 'Seven characters of the hash are enough. The object is a blob: file content, nothing else.' },
+        {
+          run: 'git cat-file -p d1f56ed',
+          output: 'Nova manifesto: your notes stay on your Mac. Sync is optional, export is always free.',
+          note: 'The whole file, not a diff. There is no file name in it: names live in trees.',
+        },
+        {
+          run: 'git cat-file -p HEAD',
+          output:
+            'tree f9d009fbad1344ed359ca5a9b93fdc5f2359b1ac\n' +
+            'parent 4c04bebb9b0507a869b1d5ba02d65001ff59a90d\n' +
+            'author Alex Martin <alex@nova.dev> 1795597247 +0530\n' +
+            'committer Alex Martin <alex@nova.dev> 1795597247 +0530\n\n' +
+            'chore: normalize line endings',
+          note: 'A commit is a few lines of text: one tree for the snapshot, the parent commit, who and when, then the message.',
+        },
+        {
+          run: 'git ls-tree HEAD',
+          output:
+            '100644 blob 6313b56c57848efce05faa7aa7e901ccfc2886ea\t.gitattributes\n' +
+            '100644 blob d5330bece6cc7fefbee80edc1e5ae18b48f63ea2\tREADME.md\n' +
+            '100644 blob e7ccd0bb65a0ca51ca65704e39978a88fe6b06f1\tapp.ts\n' +
+            '100644 blob 6fd771a11b074752d1109732bc904986acbbdf78\teditor.ts\n' +
+            '100644 blob de985c5807461692ad0a19ce7564822587058d59\tsync.ts',
+          note: 'The root tree of HEAD: mode, type, hash and name per file. draft.md is not listed, so restore it with git cat-file -p d1f56ed > draft.md and commit it.',
+        },
+      ],
       remember: 'blob = file content, tree = folder, commit = snapshot + parents, all named by hash.',
     },
     {
@@ -41,26 +66,42 @@ export const lesson6: Lesson = {
       id: 'refs-and-index',
       title: 'Refs, HEAD and the index file',
       body:
-        'Objects are immutable; refs are the movable part. A branch is a ref such as `refs/heads/main` holding one commit hash. `.git/HEAD` usually holds `ref: refs/heads/main`, which is how Git knows your current branch; in detached HEAD it holds a hash directly. Tags live under `refs/tags`, remote-tracking branches under `refs/remotes/origin`.\n\n' +
-        'Refs may be loose files under `.git/refs` or lines in `.git/packed-refs` after garbage collection (newer Git can also use the reftable format), so do not read the files by hand: `git show-ref`, `git for-each-ref` and `git rev-parse` work in every case.\n\n' +
-        'The index is a binary file, `.git/index`: a sorted list of every tracked path with its mode, blob hash and file timestamps. `git ls-files -s` prints it. It is literally the next commit\'s tree in waiting, and the timestamps let `git status` skip re-reading unchanged files.',
+        'Objects never change; refs are the movable part. A branch is a ref such as `refs/heads/main` that holds one commit hash. `.git/HEAD` usually holds `ref: refs/heads/main`, which is how Git knows your current branch; in detached HEAD it holds a hash directly. Tags live under `refs/tags`, remote-tracking branches under `refs/remotes/origin`.\n\n' +
+        'Refs may be loose files under `.git/refs` or lines in `.git/packed-refs` after garbage collection, so ask Git instead of reading files: `git show-ref` and `git rev-parse` work in every case.\n\n' +
+        'The index is a binary file, `.git/index`: every tracked path with its mode and blob hash (plus timestamps so `git status` can skip unchanged files). It is the next commit\'s tree, waiting.',
       diagram: {
-        kind: 'code',
-        title: 'Looking under the hood',
-        text:
-          '$ cat .git/HEAD\n' +
-          'ref: refs/heads/main\n' +
-          '$ git rev-parse main\n' +
-          '9f3a1c2e4b...\n' +
-          '$ git cat-file -p main\n' +
-          'tree 4b2c8d1...\n' +
-          'parent 1e7f0a3...\n' +
-          'author Lea Moreau <lea@nova.dev> 1763800000 +0100\n' +
-          '\n' +
-          'docs: manifesto draft\n' +
-          '$ git ls-files -s\n' +
-          '100644 a1f0b2c... 0\tREADME.md',
+        kind: 'flow',
+        nodes: [
+          { id: 'head', label: 'HEAD', detail: 'ref: refs/heads/main', row: 0 },
+          { id: 'main', label: 'refs/heads/main', detail: '79ee960', row: 0 },
+          { id: 'commit', label: 'commit 79ee960', detail: 'docs: restore the manifesto draft', row: 0 },
+          { id: 'hotfix', label: 'refs/heads/hotfix', detail: '6b3cde1 fix: app title', row: 1 },
+          { id: 'index', label: '.git/index', detail: '6 paths with blob hashes: the next tree', row: 1 },
+        ],
+        edges: [
+          { from: 'head', to: 'main' },
+          { from: 'main', to: 'commit' },
+        ],
       },
+      examples: [
+        { run: 'cat .git/HEAD', output: 'ref: refs/heads/main', note: 'HEAD does not hold a hash, it names a branch. Committing moves main, and HEAD follows.' },
+        {
+          run: 'git show-ref',
+          output: '6b3cde11cebcafa42904a326631ffe52ead3cd8a refs/heads/hotfix\n79ee96065e1bbc31041b7d3e942b2047d4d46d52 refs/heads/main',
+          note: 'Each branch is one line: a commit hash and a name. The hotfix branch from the worktree mission is still here.',
+        },
+        {
+          run: 'git ls-files -s',
+          output:
+            '100644 6313b56c57848efce05faa7aa7e901ccfc2886ea 0\t.gitattributes\n' +
+            '100644 d5330bece6cc7fefbee80edc1e5ae18b48f63ea2 0\tREADME.md\n' +
+            '100644 e7ccd0bb65a0ca51ca65704e39978a88fe6b06f1 0\tapp.ts\n' +
+            '100644 d1f56edc3f083e3a8b4f8087e8bcc16ccaad213c 0\tdraft.md\n' +
+            '100644 6fd771a11b074752d1109732bc904986acbbdf78 0\teditor.ts\n' +
+            '100644 de985c5807461692ad0a19ce7564822587058d59 0\tsync.ts',
+          note: 'The index after restoring the draft: draft.md points to the very blob d1f56ed Lea saved. The 0 is the stage number; during a conflict you see 1, 2 and 3.',
+        },
+      ],
       remember: 'Objects never change; refs are names that point at them; the index is the next tree.',
     },
     {
@@ -68,22 +109,40 @@ export const lesson6: Lesson = {
       id: 'packs',
       title: 'Packfiles, garbage collection and hashes',
       body:
-        'New objects are written loose, one zlib-compressed file each. From time to time Git packs them into a `.pack` file with an `.idx` index, storing similar objects as deltas against each other. So the logical model is full snapshots, while the disk format is compressed deltas: you get both clarity and small repos.\n\n' +
-        'Objects that no ref or reflog entry reaches are dangling or unreachable. `git gc` prunes them after a grace period (two weeks by default) once their reflog entries have expired; that grace period is what makes the reflog and `git fsck` rescues work. `git count-objects -vH` shows loose and packed sizes, and `git maintenance start` schedules background repacking for big repos.\n\n' +
-        'Hashes are SHA-1 today, hardened against the known collision attack. Git also supports SHA-256 repositories (`git init --object-format=sha256`) and plans to make them the default in a future major version, but hosting and tooling support is still catching up, so nearly every repository you meet is SHA-1.',
+        'New objects are written loose, one compressed file each, such as `.git/objects/d1/f56edc...`. From time to time Git packs them into one `.pack` file, storing similar objects as deltas. So the model is full snapshots while the disk holds compressed deltas: you get both clarity and small repositories.\n\n' +
+        'An object that no ref or reflog entry reaches is dangling. `git gc` deletes such objects only after a grace period (two weeks by default), which is what makes reflog and `git fsck` rescues possible. For big repositories `git maintenance start` schedules this in the background.\n\n' +
+        'Hashes are SHA-1 today, hardened against the known collision attack. Git also supports SHA-256 repositories (`git init --object-format=sha256`), but hosting support is still catching up, so nearly every repository you meet is SHA-1.',
       diagram: {
         kind: 'flow',
         nodes: [
-          { id: 'loose', label: 'Loose objects', detail: '.git/objects/ab/cdef...', row: 0 },
+          { id: 'loose', label: 'Loose objects', detail: '.git/objects/d1/f56edc...', row: 0 },
           { id: 'pack', label: 'Packfile', detail: '.pack + .idx, deltas', row: 0 },
-          { id: 'dangling', label: 'Unreachable objects', detail: 'kept while the reflog or grace period protects them', row: 1 },
+          { id: 'dangling', label: 'Dangling objects', detail: 'kept during the grace period', row: 1 },
           { id: 'pruned', label: 'Pruned', detail: 'gone for good', row: 1 },
         ],
         edges: [
-          { from: 'loose', to: 'pack', label: 'git gc / repack' },
+          { from: 'loose', to: 'pack', label: 'git gc' },
           { from: 'dangling', to: 'pruned', label: 'git gc after expiry' },
         ],
       },
+      examples: [
+        {
+          run: 'git fsck --dangling',
+          output: 'dangling blob d1f56edc3f083e3a8b4f8087e8bcc16ccaad213c',
+          note: "Before the restore, Lea's draft is dangling: nothing points to it. A later gc would delete it, so recover such things soon.",
+        },
+        {
+          run: 'git count-objects -vH',
+          output: 'count: 22\nsize: 88.00 KiB\nin-pack: 0\npacks: 0\nsize-pack: 0 bytes\nprune-packable: 0\ngarbage: 0\nsize-garbage: 0 bytes',
+          note: 'Every object is still loose: 22 small files taking 88 KiB.',
+        },
+        { run: 'git gc', note: 'Prints nothing here. It packs objects and refs, and prunes only what is unreachable and past the grace period.' },
+        {
+          run: 'git count-objects -vH',
+          output: 'count: 0\nsize: 0 bytes\nin-pack: 24\npacks: 1\nsize-pack: 3.66 KiB\nprune-packable: 0\ngarbage: 0\nsize-garbage: 0 bytes',
+          note: 'One pack of 3.66 KiB now holds all 24 objects (the restore commit added two). The refs moved into .git/packed-refs too, yet git show-ref lists them as before.',
+        },
+      ],
       remember: 'Snapshots in the model, deltas on disk; gc only deletes what nothing can reach.',
     },
     {
@@ -91,9 +150,9 @@ export const lesson6: Lesson = {
       id: 'worktrees',
       title: 'Worktrees: one repository, several folders',
       body:
-        '`git worktree add ../nova-hotfix -b hotfix` creates a second folder attached to the same repository, with a new branch checked out. Each worktree has its own HEAD, index and files; all of them share the same objects, branches, tags, stash and config. A commit made in one is instantly visible from the others.\n\n' +
-        'Rules: a branch can be checked out in only one worktree at a time (Git refuses otherwise). Untracked files such as `.env` or `node_modules` are not copied into the new folder. `git worktree list` shows them all, `git worktree remove ../nova-hotfix` deletes the folder (the branch and commits stay), `git worktree prune` forgets folders you deleted by hand, and `git worktree lock` protects one stored on a removable drive.\n\n' +
-        'Compared with the alternatives: stash parks work in the one folder you have; a second clone duplicates every object and needs push and fetch to sync; a worktree is a second desk on the same repository, ideal for an urgent fix or a parallel task.',
+        'A worktree is a second folder attached to the same repository, with its own branch checked out. Each worktree has its own HEAD, index and files; all of them share the objects, branches, tags, stash and config. A commit made in one is instantly visible from the others.\n\n' +
+        'A branch can be checked out in only one worktree at a time, and untracked files such as `.env` or `node_modules` are not copied into the new folder. Removing a worktree deletes the folder; the branch and its commits stay.\n\n' +
+        'Compared with the alternatives: stash parks work in the one folder you have, and a second clone duplicates every object and needs push and fetch to sync. A worktree is a second desk on the same repository, ideal for an urgent fix.',
       diagram: {
         kind: 'flow',
         nodes: [
@@ -107,16 +166,38 @@ export const lesson6: Lesson = {
         ],
         caption: 'The WIP in nova/ is never touched while you fix and commit in nova-hotfix/.',
       },
+      examples: [
+        {
+          run: 'git worktree add ../nova-hotfix -b hotfix',
+          output: "Preparing worktree (new branch 'hotfix')\nHEAD is now at cb716b0 Initial commit",
+          note: 'A new folder next to nova, on a new branch hotfix started from your current commit. Your editor.ts WIP stays where it is.',
+        },
+        {
+          run: 'git worktree list',
+          output: '/Users/alex/GitQuest/nova         cb716b0 [main]\n/Users/alex/GitQuest/nova-hotfix  cb716b0 [hotfix]',
+          note: 'Two folders, one repository, each on its own branch.',
+        },
+        {
+          run: 'git -C ../nova-hotfix commit -am "fix: app title"',
+          output: '[hotfix 6b3cde1] fix: app title\n 1 file changed, 1 insertion(+), 1 deletion(-)',
+          note: 'After fixing app.ts in ../nova-hotfix, -C runs the commit in that folder. The commit lands on hotfix, not main.',
+        },
+        {
+          run: 'git worktree remove ../nova-hotfix',
+          note: 'Prints nothing. The folder is gone, git branch -v still shows hotfix at 6b3cde1, and git status --short in nova still shows your editor.ts change.',
+        },
+      ],
       remember: 'Need another branch right now? A worktree, not a stash or a second clone.',
     },
     {
       kind: 'concept',
       id: 'hooks',
-      title: 'Hooks: scripts Git runs for you',
+      title: 'Hooks and secret scanners',
       body:
-        'A hook is an executable file in `.git/hooks` named after an event. `pre-commit` runs before a commit is created, `commit-msg` can check the message, `pre-push` runs before a push, `post-checkout` and `post-merge` after those operations. A non-zero exit from a pre- hook cancels the operation. The file must be executable (`chmod +x`) and have exactly the event name, without the `.sample` suffix.\n\n' +
-        '`.git/hooks` is never committed or cloned, so teams share hooks another way: `git config core.hooksPath .githooks` points Git at a committed folder, and hook managers (the pre-commit framework, Husky for Node projects, lefthook) install and run the same checks for everyone.\n\n' +
-        'Client hooks are a convenience, not a security boundary: `git commit --no-verify` (or `-n`) skips pre-commit and commit-msg, and anyone can delete them. Enforcement belongs on the server: pre-receive hooks on self-hosted Git servers, or on GitHub, rulesets, required status checks and push protection.',
+        'A hook is an executable file in `.git/hooks` named after an event: `pre-commit` runs before a commit is made, `commit-msg` can check the message, `pre-push` runs before a push. A non-zero exit from a pre- hook cancels the operation. The file needs the exact event name (no `.sample`) and `chmod +x`.\n\n' +
+        '`.git/hooks` is never committed or cloned. Teams commit a folder and point Git at it with `git config core.hooksPath .githooks`, or use a hook manager (the pre-commit framework, Husky, lefthook) so everyone runs the same checks.\n\n' +
+        'A grep only catches words you thought of. Secret scanners such as gitleaks and trufflehog know hundreds of token formats: list gitleaks in `.pre-commit-config.yaml`, run `pre-commit install` once, and every commit is scanned. Scan old history with `gitleaks git`, and rotate any real hit first.\n\n' +
+        'Hooks guard your machine, not the repository: `git commit --no-verify` skips them. Enforce on the server instead: the same scanner in CI, pre-receive hooks on a self-hosted server, and on GitHub rulesets and push protection.',
       diagram: {
         kind: 'code',
         title: '.git/hooks/pre-commit (chmod +x)',
@@ -127,55 +208,60 @@ export const lesson6: Lesson = {
           '  exit 1\n' +
           'fi',
       },
-      remember: 'Hooks guard your machine; the server guards the repository.',
-    },
-    {
-      kind: 'concept',
-      id: 'secret-scanners',
-      title: 'A secret scanner in pre-commit',
-      body:
-        'The grep hook above only catches the words you thought of; a real key rarely says API_KEY. Secret scanners know hundreds of formats (GitHub, AWS and Stripe tokens, private keys, connection strings) and flag high-entropy strings. The common free ones are gitleaks (`brew install gitleaks`) and trufflehog.\n\n' +
-        'Share the check through the pre-commit framework: commit a `.pre-commit-config.yaml`, and each person runs `pre-commit install` once, which writes `.git/hooks/pre-commit`. From then on every commit, an agent\'s included, is scanned. gitleaks looks only at the staged changes, so it is fast, and a hit cancels the commit and names the file and line. Without the framework, one line in `.git/hooks/pre-commit` does the same: `gitleaks git --pre-commit --staged --redact`.\n\n' +
-        'A hook only guards new commits. Scan what is already in the repository with `gitleaks git` (the whole history; older releases call it `gitleaks detect`) or `trufflehog git file://.`, and treat any real hit as a pushed secret: rotate it first (level 4). Since `--no-verify` skips local hooks, run the same scanner in CI on every PR, and leave GitHub push protection on as the last net.',
-      diagram: {
-        kind: 'code',
-        title: '.pre-commit-config.yaml',
-        text:
-          'repos:\n' +
-          '  - repo: https://github.com/gitleaks/gitleaks\n' +
-          '    rev: v8.30.1          # pin a release; pre-commit autoupdate bumps it\n' +
-          '    hooks:\n' +
-          '      - id: gitleaks\n' +
-          '\n' +
-          '$ pre-commit install\n' +
-          '$ git commit -m "feat: sync"\n' +
-          'Detect hardcoded secrets.................Failed\n' +
-          'Finding:     const key = "REDACTED"\n' +
-          'RuleID:      stripe-access-token\n' +
-          'File:        src/sync.ts\n' +
-          'Line:        4',
-      },
-      remember: 'Scanner in pre-commit for new commits, a history scan for old ones, CI and push protection for whoever skips the hook.',
+      examples: [
+        {
+          run: "git diff --cached -U0 | grep '^+'",
+          output: "+++ b/sync.ts\n+export const sync = () => queue.flush();\n+// TODO: drop the debug key\n+export const API_KEY = 'sk-live-4242';",
+          note: 'The lines the hook inspects: only what is staged and added. Two of them are what it must stop.',
+        },
+        {
+          run: 'git commit -m "feat(sync): flush the offline queue"',
+          output: 'pre-commit: remove the TODO or API_KEY before committing.',
+          note: 'The hook exited 1, so no commit was made. git log is unchanged and sync.ts is still staged.',
+        },
+        {
+          run: 'git hook run pre-commit',
+          output: 'pre-commit: remove the TODO or API_KEY before committing.',
+          note: 'Runs the hook on its own, without trying to commit: a quick way to test it.',
+        },
+        {
+          run: 'git commit -m "feat(sync): flush the offline queue"',
+          output: '[main 4c04beb] feat(sync): flush the offline queue\n 1 file changed, 1 insertion(+)\n create mode 100644 sync.ts',
+          note: 'After deleting the two lines and running git add sync.ts again, the hook passes and the clean file is committed.',
+        },
+      ],
+      remember: 'Hooks guard your machine; CI and the server guard the repository.',
     },
     {
       kind: 'concept',
       id: 'attributes',
       title: '.gitattributes and the file system',
       body:
-        '`.gitattributes` is committed, so its rules apply to everyone. `* text=auto eol=lf` stores text with LF in the repository and checks it out with LF on every OS, which ends the "every line changed" diffs caused by CRLF editors. After adding it, `git add --renormalize .` fixes files already committed. Other lines: `*.png binary`, `*.bat text eol=crlf`, `package-lock.json -diff` (hide noisy diffs), `*.psd filter=lfs diff=lfs merge=lfs -text` (Git LFS).\n\n' +
-        'macOS file systems are case-insensitive by default, Linux is not. `Editor.ts` and `editor.ts` are the same file on your Mac and two files in CI. Rename case with `git mv editor.ts Editor.ts` so Git records it, and keep import paths exactly matching.\n\n' +
-        'Git tracks only one permission: the executable bit (mode 100755 vs 100644). `git update-index --chmod=+x deploy.sh` sets it without chmod; `core.fileMode=false` ignores mode noise on file systems that do not support it. Symlinks are stored as a small blob containing the target path (mode 120000); on Windows without symlink support they check out as plain text files.',
+        '`.gitattributes` is committed, so its rules apply to every clone. `* text=auto eol=lf` stores text with LF in the repository and writes LF on every OS, which ends the "every line changed" diffs caused by CRLF editors. Other common lines: `*.png binary`, `package-lock.json -diff`, `*.psd filter=lfs diff=lfs merge=lfs -text`.\n\n' +
+        'macOS disks are case-insensitive by default, Linux is not: `Editor.ts` and `editor.ts` are one file on your Mac and two in CI. Rename case with `git mv` so Git records it.\n\n' +
+        'Git tracks one permission only, the executable bit (mode 100755 or 100644). Symlinks are stored as a small blob holding the target path (mode 120000).',
       diagram: {
         kind: 'code',
         title: '.gitattributes',
-        text:
-          '* text=auto eol=lf\n' +
-          '*.sh text eol=lf\n' +
-          '*.bat text eol=crlf\n' +
-          '*.png binary\n' +
-          'package-lock.json -diff\n' +
-          '*.psd filter=lfs diff=lfs merge=lfs -text',
+        text: '* text=auto eol=lf\n*.bat text eol=crlf\n*.png binary\npackage-lock.json -diff\n*.psd filter=lfs diff=lfs merge=lfs -text',
       },
+      examples: [
+        {
+          run: 'git ls-files --eol sync.ts',
+          output: 'i/crlf  w/crlf  attr/                 \tsync.ts',
+          note: 'Say Yanis had already committed sync.ts with CRLF: i/ is the index, w/ your folder, attr/ the rules (none yet).',
+        },
+        { run: 'echo "* text=auto eol=lf" > .gitattributes', note: 'One rule for every file: detect text, store LF, write LF.' },
+        {
+          run: 'git add --renormalize .',
+          note: 'Prints nothing. It re-stages tracked files through the new rule, so the CRLF copy of sync.ts is staged again with LF.',
+        },
+        {
+          run: 'git status --short',
+          output: 'M  sync.ts\n?? .gitattributes',
+          note: 'sync.ts now differs only by its line endings. Commit it together with .gitattributes, and the CRLF diffs stop for everyone.',
+        },
+      ],
       remember: 'Per-machine config is a wish; a committed .gitattributes is a rule.',
     },
     {
@@ -183,8 +269,8 @@ export const lesson6: Lesson = {
       id: 'config',
       title: 'Config worth setting once',
       body:
-        'A handful of settings remove daily friction. Set them with `git config --global` so every repository on your Mac uses them; `git config --list --show-origin` shows where each value comes from.\n\n' +
-        'They change defaults you already met: pull rebases instead of merging, fetch prunes deleted remote branches, rerere remembers how you resolved a conflict and reapplies it next time the same conflict appears, and the histogram diff algorithm gives more readable diffs for moved code.',
+        'Config has levels: `--global` (your user file) applies to every repository, and a repository\'s own `.git/config` (the default, local level) overrides it. `--show-scope` tells you where a value comes from.\n\n' +
+        'A handful of settings remove daily friction: pull rebases instead of merging, fetch prunes deleted remote branches, rerere remembers how you resolved a conflict and reapplies it when the same conflict comes back, and the histogram diff is more readable for moved code.',
       diagram: {
         kind: 'code',
         title: '~/.gitconfig',
@@ -194,9 +280,22 @@ export const lesson6: Lesson = {
           '[rerere]\n    enabled = true           # reuse recorded conflict resolutions\n' +
           '[diff]\n    algorithm = histogram\n' +
           '[merge]\n    conflictStyle = zdiff3   # show the base version in conflicts\n' +
-          '[push]\n    autoSetupRemote = true   # first push sets the upstream\n' +
-          '[rebase]\n    autoSquash = true\n    updateRefs = true',
+          '[push]\n    autoSetupRemote = true   # first push sets the upstream',
       },
+      examples: [
+        { run: 'git config --global pull.rebase true', note: 'Prints nothing. Every repository on this Mac now rebases on pull, unless it says otherwise.' },
+        { run: 'git config --global rerere.enabled true', note: 'Prints nothing. From now on Git records each conflict resolution you commit.' },
+        {
+          run: 'git config --show-scope --get-regexp "^(pull|fetch|rerere)"',
+          output: 'global\tpull.rebase true\nglobal\tfetch.prune true\nglobal\trerere.enabled true',
+          note: 'All three come from the global file (fetch.prune was set the same way).',
+        },
+        {
+          run: 'git config --show-scope --get pull.rebase',
+          output: 'local\tfalse',
+          note: 'After git config pull.rebase false inside nova, the local value wins for this repository only.',
+        },
+      ],
       remember: 'Configure the defaults once instead of typing flags forever.',
     },
     {
@@ -204,21 +303,39 @@ export const lesson6: Lesson = {
       id: 'submodules',
       title: 'Submodules, subtrees and monorepos',
       body:
-        'A submodule is another repository mounted at a path. `git submodule add https://git.nova.example/icons.git icons` records the URL in `.gitmodules` and stores, in the parent tree, a gitlink: one exact commit of the icons repo (mode 160000). The parent never stores the icon files themselves.\n\n' +
-        'Teammates need `git clone --recurse-submodules`, or `git submodule update --init --recursive` after a normal clone. To move to a newer icons version, update inside icons/ (or `git submodule update --remote`), then commit the new pointer in the parent. Inside the submodule HEAD is usually detached, so commit there on a branch. A submodule from a local path or `file://` URL fails with "transport \'file\' not allowed": since git 2.38.1 (a security fix, also backported to older lines) Git refuses local submodule clones unless you opt in for one command with `git -c protocol.file.allow=always submodule add ...`.\n\n' +
-        'A subtree (`git subtree add --prefix=icons <url> main --squash`) copies the other project\'s files into your own history instead: nothing extra for cloners, but syncing back is manual. A monorepo puts many projects in one repository and relies on CODEOWNERS per folder, sparse-checkout and path-filtered CI to stay manageable.',
+        'A submodule is another repository mounted at a path. The parent records the URL in `.gitmodules` and, in its tree, a gitlink: one exact commit of the other repository (mode 160000). The parent never stores the icon files themselves. A plain `git add` of a nested repository stores only the gitlink, with no URL, and Git warns about an embedded repository.\n\n' +
+        'Teammates clone with `--recurse-submodules`, or run `git submodule update --init --recursive` after a normal clone. To move to newer icons, update inside icons/ and commit the new pointer in the parent. Since git 2.38.1, a submodule from a local path or `file://` URL is refused unless you allow it for one command with `git -c protocol.file.allow=always`.\n\n' +
+        'A subtree (`git subtree add --prefix=icons`) copies the other project\'s files into your history instead: nothing extra for cloners, but syncing back is manual. A monorepo keeps many projects in one repository and relies on CODEOWNERS, sparse-checkout and path-filtered CI.',
       diagram: {
         kind: 'flow',
         nodes: [
-          { id: 'nova', label: 'nova repo', detail: '.gitmodules: icons -> URL', row: 0 },
-          { id: 'link', label: 'gitlink icons', detail: 'pinned at commit 4e5f6a7', row: 0 },
-          { id: 'icons', label: 'icons repo', detail: 'its own history and remote', row: 0 },
+          { id: 'nova', label: 'nova repo', detail: '.gitmodules: icons -> https://git.nova.example/icons.git', row: 0 },
+          { id: 'link', label: 'gitlink icons', detail: 'mode 160000, commit 4f46e8c', row: 0 },
+          { id: 'icons', label: 'icons repo', detail: 'its own history: "Icon set v1"', row: 0 },
         ],
         edges: [
           { from: 'nova', to: 'link', label: 'tree entry' },
           { from: 'link', to: 'icons', label: 'exact commit' },
         ],
       },
+      examples: [
+        { run: 'git status --short', output: '?? icons/', note: "Lea's cloned icon set is just an untracked folder to nova." },
+        {
+          run: 'git submodule add https://git.nova.example/icons.git icons',
+          output: "Adding existing repo at 'icons' to the index",
+          note: 'icons/ already holds a repository, so nothing is downloaded: Git stages .gitmodules with the URL and the pointer.',
+        },
+        {
+          run: 'git commit -m "chore: add icons submodule"',
+          output: '[main 058c817] chore: add icons submodule\n 2 files changed, 4 insertions(+)\n create mode 100644 .gitmodules\n create mode 160000 icons',
+          note: 'Mode 160000 is the gitlink: icons is recorded as a commit, not as files.',
+        },
+        {
+          run: 'git ls-tree HEAD icons',
+          output: '160000 commit 4f46e8cfb92675085ee93708665d641530d2eb98\ticons',
+          note: 'The tree entry names one commit of the icons repository. Everyone who clones nova gets exactly that version.',
+        },
+      ],
       remember: 'A submodule is a pointer to one commit of another repo, plus its URL.',
     },
     {
@@ -226,20 +343,32 @@ export const lesson6: Lesson = {
       id: 'big-repos',
       title: 'Big repositories',
       body:
-        'A shallow clone, `git clone --depth 1`, fetches only recent commits: fast for CI, but log, blame and merge-base stop at the cut (`git fetch --unshallow` fills it in). A partial clone, `git clone --filter=blob:none`, fetches every commit and tree but downloads file contents only when a checkout needs them, so history commands still work.\n\n' +
-        'Sparse-checkout limits which folders appear on disk: `git sparse-checkout set apps/web` in a monorepo. Combined with a partial clone, you only download and see the part you work on.\n\n' +
-        'Git LFS keeps large binaries out of the object store: `git lfs track "*.psd"` writes an attribute, the repository stores a small pointer file, and the real content lives on the LFS server. Use it for big assets that change often; plain Git history would keep every version forever.',
-      diagram: {
-        kind: 'code',
-        title: 'Getting less of a big repo',
-        text:
-          'git clone --depth 1 <url>               # recent history only\n' +
-          'git clone --filter=blob:none <url>      # all history, contents on demand\n' +
-          'git sparse-checkout set apps/web        # only this folder on disk\n' +
-          'git lfs track "*.psd"                   # big binaries as pointers\n' +
-          'git count-objects -vH                   # how big is it?\n' +
-          'git maintenance start                   # background repacking',
-      },
+        'A shallow clone (`--depth 1`) fetches only recent commits: fast for CI, but log, blame and merge-base stop at the cut. A partial clone (`--filter=blob:none`) fetches every commit and tree but downloads file contents only when a checkout needs them, so history commands still work.\n\n' +
+        'Sparse-checkout limits which folders appear on disk, such as `git sparse-checkout set apps/web` in a monorepo. Combined with a partial clone, you download and see only the part you work on.\n\n' +
+        'Git LFS keeps large binaries out of the object store: `git lfs track "*.psd"` writes an attribute, the repository stores a small pointer file, and the content lives on the LFS server. Plain history would keep every version of a big file forever.',
+      examples: [
+        {
+          run: 'git clone --depth 1 https://git.nova.example/nova.git nova-ci',
+          output: "Cloning into 'nova-ci'...",
+          note: 'A CI-style clone of Nova with only the latest commit.',
+        },
+        {
+          run: 'git -C nova-ci log --oneline',
+          output: '058c817 (grafted, HEAD -> main, origin/main, origin/HEAD) chore: add icons submodule',
+          note: 'One commit, marked grafted: Git knows history continues but does not have it. blame and log stop here.',
+        },
+        { run: 'git -C nova-ci fetch --unshallow', note: 'Prints nothing here. It downloads the rest of the history.' },
+        {
+          run: 'git -C nova-ci log --oneline',
+          output:
+            '058c817 (HEAD -> main, origin/main, origin/HEAD) chore: add icons submodule\n' +
+            '148e4b3 fix(tags): sort with localeCompare\n' +
+            '5cb0d77 feat(tags): sort note tags\n' +
+            '...\n' +
+            'cb716b0 Initial commit',
+          note: 'The graft is gone and the full history is back, down to the initial commit.',
+        },
+      ],
       remember: 'Shallow cuts history, partial defers contents, sparse hides folders, LFS moves binaries out.',
     },
     {
@@ -247,21 +376,36 @@ export const lesson6: Lesson = {
       id: 'signing-trailers',
       title: 'Signing, trailers and .mailmap',
       body:
-        'Anyone can set user.name to "Lea". A signature proves the commit came from a key you own. With SSH signing: `git config gpg.format ssh`, `git config user.signingkey ~/.ssh/id_ed25519.pub`, `git config commit.gpgsign true` (GPG works the same with its own key). Upload the key on GitHub as a signing key and your commits show Verified; vigilant mode also flags unsigned commits that claim to be yours.\n\n' +
-        'Trailers are `Key: value` lines in the last paragraph of a message, read by tools as data. `git commit -s` adds `Signed-off-by: you <email>`, a statement that you may contribute the code (the DCO), not a cryptographic signature. `Co-authored-by: Ines Bouvet <ines@nova.dev>` credits a pair partner on GitHub. Add any trailer with `--trailer "Key: value"`.\n\n' +
+        'Anyone can set user.name to "Lea". A signature proves a commit came from a key you hold. With SSH keys: `git config gpg.format ssh`, `git config user.signingkey ~/.ssh/id_ed25519.pub`, then `git commit -S` (or `commit.gpgsign true`). Upload the key to GitHub as a signing key and your commits show Verified; vigilant mode also flags unsigned commits that claim to be yours.\n\n' +
+        'Trailers are `Key: value` lines in the last paragraph of a message, read by tools as data. `git commit -s` adds `Signed-off-by:`, a statement that you may contribute the code (the DCO), not a cryptographic signature. GitHub reads `Co-authored-by:` to credit a pair partner.\n\n' +
         'A committed `.mailmap` maps old names and emails to one identity, so `git shortlog` and `git blame` stop listing the same person twice.',
       diagram: {
         kind: 'code',
-        title: 'git log -1',
-        text:
-          'feat(tags): sort note tags\n' +
-          '\n' +
-          'Co-authored-by: Ines Bouvet <ines@nova.dev>\n' +
-          'Signed-off-by: You <you@nova.dev>\n' +
-          '\n' +
-          '# .mailmap\n' +
-          'Ines Bouvet <ines@nova.dev> <ines.b@old-mail.example>',
+        title: '.mailmap',
+        text: 'Ines Bouvet <ines@nova.dev> <ines.b@old-mail.example>\nSamir Haddad <samir@nova.dev> Samir <samir@laptop.local>',
       },
+      examples: [
+        {
+          run: 'git commit -s -m "feat(tags): sort note tags" -m "Co-authored-by: Ines Bouvet <ines@nova.dev>"',
+          output: '[main 5cb0d77] feat(tags): sort note tags\n 1 file changed, 1 insertion(+)\n create mode 100644 tags.ts',
+          note: 'The second -m makes a new paragraph, the trailer block. -s appends your Signed-off-by to it.',
+        },
+        {
+          run: 'git log -1 --format=%B',
+          output: 'feat(tags): sort note tags\n\nCo-authored-by: Ines Bouvet <ines@nova.dev>\nSigned-off-by: Alex Martin <alex@nova.dev>',
+          note: 'Both trailers sit at the end of the message, where GitHub and other tools look for them.',
+        },
+        {
+          run: 'git commit -S -m "fix(tags): sort with localeCompare"',
+          output: '[main 148e4b3] fix(tags): sort with localeCompare\n 1 file changed, 1 insertion(+), 1 deletion(-)',
+          note: 'Capital -S signs with the SSH key from user.signingkey. The output looks the same; the signature is inside the commit.',
+        },
+        {
+          run: 'git log --format="%h %G? %s" -2',
+          output: '148e4b3 G fix(tags): sort with localeCompare\n5cb0d77 N feat(tags): sort note tags',
+          note: 'G = good signature, N = no signature. The Signed-off-by line did not sign anything.',
+        },
+      ],
       remember: 'Signed (-S, key) proves identity; Signed-off-by (-s, text) is only a statement.',
     },
     {
@@ -269,21 +413,36 @@ export const lesson6: Lesson = {
       id: 'rare-tools',
       title: 'Notes, patches and other rare tools',
       body:
-        '`git notes add -m "QA: passed" <commit>` attaches text to a commit without changing its hash; notes live in `refs/notes/commits` and are not pushed unless you push that ref (`git push origin refs/notes/commits`).\n\n' +
-        'Email-style patches: `git format-patch -3` writes the last three commits as `.patch` files, `git am *.patch` applies them as commits with the original author, and `git apply fix.diff` applies a plain diff to your files without committing. `git bundle create nova.bundle --all` packs a whole repository into one file you can clone from, useful offline. `git archive --format=zip -o nova.zip HEAD` exports a snapshot without `.git`.\n\n' +
-        '`git replace` makes Git show one object in place of another locally (`--graft` rewires parents, the modern form of the old grafts file), mostly for history surgery before a filter-repo. `git switch --orphan gh-pages` starts a branch with no parent and an empty folder, for content that shares no history with main.',
+        'A note attaches text to a commit without changing its hash. Notes live in their own ref, `refs/notes/commits`, and are not pushed unless you push that ref: `git push origin refs/notes/commits`.\n\n' +
+        'Commits can also travel without a remote. `git format-patch` writes commits as `.patch` files that `git am` applies with the original author (`git apply` applies a plain diff without committing). `git bundle` packs a repository into one file you can clone from. `git archive` exports a snapshot without `.git`.\n\n' +
+        '`git replace` makes Git show one object in place of another locally, mostly for history surgery. `git switch --orphan gh-pages` starts a branch with no parent and an empty folder, for content that shares no history with main.',
       diagram: {
-        kind: 'code',
-        title: 'A commit with a note',
-        text:
-          '$ git notes add -m "QA: passed on macOS 15" HEAD\n' +
-          '$ git log -1\n' +
-          'commit 6b7c8d9...   (same hash as before)\n' +
-          '    perf: faster search\n' +
-          '\n' +
-          'Notes:\n' +
-          '    QA: passed on macOS 15',
+        kind: 'flow',
+        nodes: [
+          { id: 'main', label: 'main', detail: 'ca7779d perf(search): query the index', row: 0 },
+          { id: 'notes', label: 'refs/notes/commits', detail: 'its own history of notes', row: 1 },
+          { id: 'note', label: 'note', detail: 'QA: passed on macOS 15', row: 1 },
+        ],
+        edges: [
+          { from: 'notes', to: 'note' },
+          { from: 'note', to: 'main', label: 'annotates' },
+        ],
+        caption: 'The note points at the commit; the commit knows nothing about it, so its hash stays ca7779d.',
       },
+      examples: [
+        { run: 'git notes add -m "QA: passed on macOS 15" HEAD', note: "Prints nothing. Samir's commit was ca7779d before, and git rev-parse --short HEAD still prints ca7779d." },
+        {
+          run: 'git log --oneline --notes -1',
+          output: 'ca7779d (HEAD -> main) perf(search): query the index\nNotes:\n    QA: passed on macOS 15',
+          note: "The note shows under the message. Everyone who already has ca7779d keeps the same commit; only those who fetch the notes ref see Ines's QA result.",
+        },
+        {
+          run: 'git format-patch -1 HEAD',
+          output: '0001-perf-search-query-the-index.patch',
+          note: 'The last commit as an email-style file. Someone without access to origin can apply it with git am 0001-perf-search-query-the-index.patch.',
+        },
+        { run: 'git bundle create nova.bundle --all', note: 'Prints nothing. nova.bundle holds every branch; git clone nova.bundle nova-copy works offline.' },
+      ],
       remember: 'Notes annotate without rewriting; patches and bundles move commits without a remote.',
     },
     {
@@ -291,32 +450,41 @@ export const lesson6: Lesson = {
       id: 'commands',
       title: 'Advanced commands',
       rows: [
-        { command: 'git cat-file -t / -p <hash>', does: 'Type / content of any object.' },
-        { command: 'git ls-tree HEAD', does: 'List the root tree of a commit.' },
-        { command: 'git hash-object -w <file>', does: 'Store a file as a blob and print its hash.' },
-        { command: 'git ls-files -s', does: 'Show the index: mode, blob hash, path.' },
-        { command: 'git show-ref / for-each-ref', does: 'List refs, wherever they are stored.' },
-        { command: 'git count-objects -vH', does: 'Loose and packed object sizes.' },
-        { command: 'git gc / git maintenance start', does: 'Pack objects and prune unreachable ones / schedule it.' },
-        { command: 'git worktree add <path> -b <branch>', does: 'New folder with a new branch, same repository.' },
-        { command: 'git worktree list / remove / prune / lock', does: 'Manage worktrees.' },
-        { command: 'chmod +x .git/hooks/pre-commit', does: 'Activate a hook.' },
-        { command: 'git config core.hooksPath .githooks', does: 'Use a committed hooks folder.' },
-        { command: 'git commit --no-verify', does: 'Skip pre-commit and commit-msg hooks.', danger: true },
-        { command: 'git add --renormalize .', does: 'Re-apply .gitattributes line endings to tracked files.' },
-        { command: 'git update-index --chmod=+x <file>', does: 'Set the executable bit in the index.' },
-        { command: 'git submodule add <url> <path>', does: 'Mount another repository at one pinned commit.' },
-        { command: 'git submodule update --init --recursive', does: 'Fetch and check out submodules after a clone.' },
-        { command: 'git clone --depth 1 / --filter=blob:none', does: 'Shallow clone / partial clone.' },
-        { command: 'git sparse-checkout set <dir>', does: 'Only check out some folders.' },
-        { command: 'git lfs track "*.psd"', does: 'Store matching files with Git LFS.' },
-        { command: 'git commit -S / -s', does: 'Sign cryptographically / add a Signed-off-by trailer.' },
-        { command: 'git commit --trailer "Co-authored-by: Name <email>"', does: 'Add a trailer.' },
-        { command: 'git notes add -m "text" <commit>', does: 'Attach a note without changing the commit.' },
-        { command: 'git format-patch / am / apply', does: 'Export commits as patches / apply as commits / apply a diff.' },
-        { command: 'git bundle create <file> --all', does: 'A whole repository in one file.' },
-        { command: 'git archive --format=zip -o out.zip HEAD', does: 'Export a snapshot without .git.' },
-        { command: 'git switch --orphan <branch>', does: 'Start a branch with no history.' },
+        { command: 'git cat-file -t / -p <hash>', does: 'Type / content of any object.', example: 'git cat-file -p d1f56ed' },
+        { command: 'git ls-tree HEAD', does: 'List the root tree of a commit.', example: 'git ls-tree HEAD draft.md' },
+        { command: 'git hash-object -w <file>', does: 'Store a file as a blob and print its hash.', example: 'git hash-object -w draft.md' },
+        { command: 'git ls-files -s / --eol', does: 'Show the index: mode, blob hash, path / line endings.', example: 'git ls-files --eol sync.ts' },
+        { command: 'git show-ref / git rev-parse', does: 'List refs / resolve a name to a hash, wherever refs are stored.', example: 'git rev-parse main' },
+        { command: 'git fsck --dangling', does: 'List objects nothing points to.', example: 'git fsck --dangling' },
+        { command: 'git count-objects -vH', does: 'Loose and packed object sizes.', example: 'git count-objects -vH' },
+        { command: 'git gc / git maintenance start', does: 'Pack objects and prune unreachable ones / schedule it.', example: 'git maintenance start' },
+        { command: 'git worktree add <path> -b <branch>', does: 'New folder with a new branch, same repository.', example: 'git worktree add ../nova-hotfix -b hotfix' },
+        { command: 'git worktree list / remove / prune / lock', does: 'Manage worktrees.', example: 'git worktree remove ../nova-hotfix' },
+        { command: 'chmod +x .git/hooks/pre-commit', does: 'Activate a hook.', example: 'chmod +x .git/hooks/pre-commit' },
+        { command: 'git hook run <hook>', does: 'Run a hook by hand to test it.', example: 'git hook run pre-commit' },
+        { command: 'git config core.hooksPath <dir>', does: 'Use a committed hooks folder.', example: 'git config core.hooksPath .githooks' },
+        { command: 'git commit --no-verify', does: 'Skip pre-commit and commit-msg hooks.', example: 'git commit --no-verify -m "wip: sync"', danger: true },
+        { command: 'git check-attr <attr> -- <file>', does: 'Which .gitattributes rules apply to a file.', example: 'git check-attr text eol -- sync.ts' },
+        { command: 'git add --renormalize .', does: 'Re-apply .gitattributes line endings to tracked files.', example: 'git add --renormalize .' },
+        { command: 'git mv <old> <new>', does: 'Rename, including a case-only rename on macOS.', example: 'git mv editor.ts Editor.ts' },
+        { command: 'git update-index --chmod=+x <file>', does: 'Set the executable bit in the index.', example: 'git update-index --chmod=+x .githooks/pre-commit' },
+        { command: 'git config --show-scope --get <key>', does: 'A value and the level it comes from.', example: 'git config --show-scope --get pull.rebase' },
+        { command: 'git submodule add <url> <path>', does: 'Mount another repository at one pinned commit.', example: 'git submodule add https://git.nova.example/icons.git icons' },
+        { command: 'git submodule update --init --recursive', does: 'Fetch and check out submodules after a clone.', example: 'git submodule update --init --recursive' },
+        { command: 'git clone --depth 1 / --filter=blob:none', does: 'Shallow clone / partial clone.', example: 'git clone --depth 1 https://git.nova.example/nova.git nova-ci' },
+        { command: 'git sparse-checkout set <dir>', does: 'Only check out some folders.', example: 'git sparse-checkout set apps/web' },
+        { command: 'git lfs track "<pattern>"', does: 'Store matching files with Git LFS.', example: 'git lfs track "*.psd"' },
+        { command: 'git commit -S / -s', does: 'Sign cryptographically / add a Signed-off-by trailer.', example: 'git commit -S -m "fix(tags): sort with localeCompare"' },
+        {
+          command: 'git commit --trailer "Key: value"',
+          does: 'Add a trailer.',
+          example: 'git commit -s -m "feat(tags): sort tags" --trailer "Co-authored-by: Ines Bouvet <ines@nova.dev>"',
+        },
+        { command: 'git notes add -m "text" <commit>', does: 'Attach a note without changing the commit.', example: 'git notes add -m "QA: passed on macOS 15" HEAD' },
+        { command: 'git format-patch / am / apply', does: 'Export commits as patches / apply as commits / apply a diff.', example: 'git format-patch -1 HEAD' },
+        { command: 'git bundle create <file> --all', does: 'A whole repository in one file.', example: 'git bundle create nova.bundle --all' },
+        { command: 'git archive --format=zip -o <file> HEAD', does: 'Export a snapshot without .git.', example: 'git archive --format=zip -o nova.zip HEAD' },
+        { command: 'git switch --orphan <branch>', does: 'Start a branch with no history.', example: 'git switch --orphan gh-pages' },
       ],
     },
     {
@@ -325,24 +493,28 @@ export const lesson6: Lesson = {
       title: 'Advanced mistakes and the way out',
       items: [
         {
-          mistake: '"fatal: hotfix is already used by worktree at ../nova-hotfix" when switching.',
+          mistake: "\"fatal: 'hotfix' is already used by worktree at '/Users/alex/GitQuest/nova-hotfix'\" when switching.",
           fix: 'A branch can be checked out in one worktree only. Work in that folder, or git worktree remove it first.',
         },
         {
-          mistake: 'Deleted a worktree folder with rm -rf, and Git still lists it.',
+          mistake: 'Deleted a worktree folder with rm -rf, and git worktree list still shows it.',
           fix: 'git worktree prune cleans up the stale entry.',
         },
         {
-          mistake: 'The hook never runs.',
-          fix: 'Check the exact name (pre-commit, no .sample), chmod +x, a #!/bin/sh line, and that core.hooksPath does not point elsewhere.',
+          mistake: "The commit went through and printed \"hint: The '.git/hooks/pre-commit' hook was ignored because it's not set as executable.\"",
+          fix: 'chmod +x .git/hooks/pre-commit, then undo the commit (git reset --soft HEAD~1) and commit again. Also check the exact name (no .sample), the #!/bin/sh line, and core.hooksPath.',
         },
         {
-          mistake: 'Every line of a file shows as changed after a teammate\'s commit.',
+          mistake: "Every line of a file shows as changed after a teammate's commit.",
           fix: 'Line endings. Commit * text=auto eol=lf in .gitattributes and run git add --renormalize .',
         },
         {
           mistake: 'Works on the Mac, CI on Linux says module ./Editor not found.',
-          fix: 'Case mismatch. Rename with git mv so the committed name matches the import exactly.',
+          fix: 'Case mismatch. Rename with git mv editor.ts Editor.ts so the committed name matches the import exactly.',
+        },
+        {
+          mistake: 'git add icons printed "warning: adding embedded git repository: icons".',
+          fix: 'That stored a pointer with no URL. git rm --cached -f icons, then git submodule add https://git.nova.example/icons.git icons.',
         },
         {
           mistake: 'Cloned the project and the submodule folder is empty.',
@@ -362,42 +534,55 @@ export const lesson6: Lesson = {
   quiz: [
     {
       id: 'q-dedupe',
-      question: 'README.md and docs/README.md have exactly the same content. How many blobs does Git store for them?',
+      question: 'README.md and docs/README.md have exactly the same content. What does git ls-tree -r HEAD show for them?',
       options: [
-        { id: 'a', text: 'Two, one per path' },
-        { id: 'b', text: 'One, because the blob is named by its content' },
+        { id: 'a', text: 'Two different blob hashes, one per path' },
+        { id: 'b', text: 'The same blob hash on both lines' },
         { id: 'c', text: 'One blob and one delta' },
-        { id: 'd', text: 'None until the next git gc' },
+        { id: 'd', text: 'Only one of the two paths' },
       ],
       correct: 'b',
       explanation:
-        'A blob has no name or path; trees hold the names. Same content gives the same hash, so both tree entries point to one blob.',
+        'A blob has no name or path; trees hold the names. Same content gives the same hash, so both tree entries point to one blob, stored once.',
     },
     {
       id: 'q-snapshot',
-      question: 'Lea\'s deleted draft survives as a blob. What does git cat-file -p <blob> print?',
+      question: "Lea's deleted draft survives as blob d1f56ed. What does git cat-file -p d1f56ed print?",
       options: [
         { id: 'a', text: 'The diff between this draft and the previous version' },
-        { id: 'b', text: 'The full file content, exactly as it was saved' },
-        { id: 'c', text: 'The file name and its author' },
-        { id: 'd', text: 'Nothing: blobs are only readable inside a commit' },
+        { id: 'b', text: 'Nova manifesto: your notes stay on your Mac. Sync is optional, export is always free.' },
+        { id: 'c', text: 'draft.md, Lea Moreau <lea@nova.dev>' },
+        { id: 'd', text: 'fatal: not a commit' },
       ],
       correct: 'b',
       explanation:
-        'Objects store whole content. Names live in trees, authors in commits, and deltas are only a compression detail inside packfiles, invisible to cat-file.',
+        'A blob is the whole file content. Names live in trees, authors in commits, and deltas are only a compression detail inside packfiles, invisible to cat-file.',
     },
     {
       id: 'q-worktree-branch',
-      question: 'You created ../nova-hotfix with git worktree add -b hotfix. Back in nova/, you run git switch hotfix. What happens?',
+      question: 'You created ../nova-hotfix with git worktree add ../nova-hotfix -b hotfix. Back in nova/, you run git switch hotfix. What happens?',
       options: [
         { id: 'a', text: 'Git switches, and both folders now show hotfix' },
-        { id: 'b', text: 'Git refuses: hotfix is already checked out in another worktree' },
+        { id: 'b', text: "fatal: 'hotfix' is already used by worktree at '.../nova-hotfix'" },
         { id: 'c', text: 'Git moves the worktree folder into nova/' },
         { id: 'd', text: 'Git creates a copy named hotfix-2' },
       ],
       correct: 'b',
       explanation:
-        'Two folders on the same branch would fight over its tip, so Git allows each branch in one worktree only. Work in nova-hotfix/, or remove it first.',
+        'Two folders on one branch would fight over its tip, so Git allows each branch in one worktree only. Work in nova-hotfix/, or remove it first.',
+    },
+    {
+      id: 'q-hook-exec',
+      question: 'You wrote .git/hooks/pre-commit but forgot chmod +x. sync.ts with the API key is staged. What does git commit do?',
+      options: [
+        { id: 'a', text: 'Refuses the commit, because the hook exists' },
+        { id: 'b', text: 'Commits the key, with a hint that the hook was ignored because it is not executable' },
+        { id: 'c', text: 'Asks whether to run the hook' },
+        { id: 'd', text: 'Makes the hook executable and runs it' },
+      ],
+      correct: 'b',
+      explanation:
+        'Git only runs executable hooks. It prints a hint and goes on, so the key is in the commit. chmod +x the hook, undo the commit and try again.',
     },
     {
       id: 'q-hook-shared',
@@ -410,33 +595,20 @@ export const lesson6: Lesson = {
       ],
       correct: 'b',
       explanation:
-        'Nothing inside .git is cloned except objects and refs. Share hooks through a committed folder plus core.hooksPath or a hook manager, and enforce on the server, since anyone can still use --no-verify.',
-    },
-    {
-      id: 'q-case',
-      question: 'You renamed editor.ts to Editor.ts in Finder. Your Mac builds fine, CI on Linux fails to find Editor.ts. What is going on?',
-      options: [
-        { id: 'a', text: 'Linux cannot read TypeScript files with capital letters' },
-        { id: 'b', text: 'The Mac file system is case-insensitive, so Git still has editor.ts; use git mv to record the rename' },
-        { id: 'c', text: 'The .gitattributes eol rule changed the file name' },
-        { id: 'd', text: 'CI uses a shallow clone that skips renamed files' },
-      ],
-      correct: 'b',
-      explanation:
-        'On a case-insensitive disk, a case-only rename can go unnoticed by Git, so the repository keeps the old name. git mv editor.ts Editor.ts records it, and Linux then sees the right file.',
+        'Nothing inside .git is cloned except objects and refs. Share hooks through a committed folder plus core.hooksPath or a hook manager, and enforce in CI or on the server, since anyone can use --no-verify.',
     },
     {
       id: 'q-submodule',
-      question: 'After git submodule add, what does the nova repository itself store about icons/?',
+      question: 'After git submodule add and the commit, what does git ls-tree HEAD icons print?',
       options: [
-        { id: 'a', text: 'A full copy of every icon file' },
-        { id: 'b', text: 'The URL in .gitmodules and one exact commit hash of the icons repo' },
-        { id: 'c', text: 'The URL only; it always follows the icons main branch' },
-        { id: 'd', text: 'A symlink to the icons folder' },
+        { id: 'a', text: '040000 tree 2d8b0a1... icons' },
+        { id: 'b', text: '160000 commit 4f46e8c... icons' },
+        { id: 'c', text: '100644 blob 4f46e8c... icons/icons.txt' },
+        { id: 'd', text: '120000 blob 9a3e5c2... icons (a symlink)' },
       ],
       correct: 'b',
       explanation:
-        'A submodule is pinned: the parent tree has a gitlink entry with one commit hash, and .gitmodules says where to clone it from. Updating it is an explicit commit in the parent.',
+        'A submodule is a gitlink: mode 160000, type commit, pinned to one commit of the icons repository. The icon files are not in nova; .gitmodules says where to clone them from.',
     },
     {
       id: 'q-partial',
@@ -449,20 +621,20 @@ export const lesson6: Lesson = {
       ],
       correct: 'b',
       explanation:
-        'A partial clone fetches all commits and trees but fetches file contents on demand. --depth 1 cuts history off, which breaks log and blame beyond the cut.',
+        'A partial clone fetches all commits and trees and downloads file contents on demand. --depth 1 gives one grafted commit, so log and blame stop there.',
     },
     {
       id: 'q-signoff',
-      question: 'Which command makes GitHub show the Verified badge on your commit (with your key uploaded)?',
+      question: 'git log --format="%h %G? %s" prints "5cb0d77 N feat(tags): sort note tags" for a commit made with git commit -s. Why N?',
       options: [
-        { id: 'a', text: 'git commit -s' },
-        { id: 'b', text: 'git commit -S (or commit.gpgsign = true)' },
-        { id: 'c', text: 'git commit --trailer "Verified: yes"' },
-        { id: 'd', text: 'git notes add -m "signed"' },
+        { id: 'a', text: 'The signature is broken' },
+        { id: 'b', text: '-s only adds a Signed-off-by text line; signing with a key is -S' },
+        { id: 'c', text: 'GitHub has not verified it yet' },
+        { id: 'd', text: 'Co-authored-by commits cannot be signed' },
       ],
       correct: 'b',
       explanation:
-        'Capital -S signs the commit with your GPG or SSH key, which GitHub can verify. Lowercase -s only adds a Signed-off-by text line, and trailers or notes are plain text anyone can write.',
+        'N means no signature. Lowercase -s writes a trailer anyone could type; capital -S signs with your GPG or SSH key, which shows G here and Verified on GitHub.',
     },
   ],
   theoryOnly: [

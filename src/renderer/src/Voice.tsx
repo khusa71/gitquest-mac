@@ -209,9 +209,9 @@ export const SpeakerIcon = ({ filled }: { filled?: boolean }) => (
 export const SettingsIcon = () => (
   <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round">
     <path d="M1.75 4h12.5M1.75 8h12.5M1.75 12h12.5" />
-    <circle cx="5" cy="4" r="1.75" fill="#010409" />
-    <circle cx="10.5" cy="8" r="1.75" fill="#010409" />
-    <circle cx="6.5" cy="12" r="1.75" fill="#010409" />
+    <circle cx="5" cy="4" r="1.75" style={{ fill: 'var(--inset)' }} />
+    <circle cx="10.5" cy="8" r="1.75" style={{ fill: 'var(--inset)' }} />
+    <circle cx="6.5" cy="12" r="1.75" style={{ fill: 'var(--inset)' }} />
   </svg>
 );
 

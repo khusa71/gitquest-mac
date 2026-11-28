@@ -12,14 +12,14 @@ export const lesson7: Lesson = {
       id: 'repos-and-forks',
       title: 'Repositories, forks and clones',
       body:
-        'A GitHub repository is a Git remote plus everything around it: issues, pull requests, settings, permissions. Visibility is public (anyone can read), private (only people you invite) or internal (everyone in your enterprise). Making a repository public exposes its whole history, secrets included.\n\n' +
-        'A clone is a copy on your Mac. A fork is a copy on GitHub under your account, still linked to the original ("upstream"), so you can open pull requests back to it without write access. A template repository is different again: "Use this template" creates a new repository with the same files but a fresh history and no link.\n\n' +
-        'Without a license file, nobody else may legally reuse your code. MIT and Apache-2.0 are permissive (Apache adds a patent grant); GPL requires derived work to stay open.',
+        'A GitHub repository is a Git remote plus everything around it: issues, pull requests, settings, permissions. It is public (anyone can read), private (only people you invite) or internal (everyone in your enterprise). Making a repository public exposes its whole history, old secrets included.\n\n' +
+        'A clone is a copy on your Mac. A fork is a copy on GitHub under your account, linked to the original, so you can open pull requests back to it without write access. In a fork\'s clone, `origin` is your copy and a second remote, `upstream`, is the original. "Use this template" is different again: same files, fresh history, no link.\n\n' +
+        'Without a license file nobody else may legally reuse your code: MIT and Apache-2.0 are permissive, GPL requires derived work to stay open. A public repository named exactly like your username (you/you) with a README.md becomes your profile page; an organization uses `profile/README.md` in a public repository called `.github`.',
       diagram: {
         kind: 'flow',
         nodes: [
           { id: 'up', label: 'nova/nova', detail: 'upstream on GitHub', row: 0 },
-          { id: 'fork', label: 'you/nova', detail: 'your fork on GitHub', row: 0 },
+          { id: 'fork', label: 'alex/nova', detail: 'your fork on GitHub', row: 0 },
           { id: 'mac', label: 'nova/ on your Mac', detail: 'clone of your fork', row: 1 },
         ],
         edges: [
@@ -28,8 +28,31 @@ export const lesson7: Lesson = {
           { from: 'mac', to: 'fork', label: 'git push' },
           { from: 'fork', to: 'up', label: 'pull request' },
         ],
-        caption: 'With write access you skip the fork: clone the repository and push branches to it directly.',
+        caption: 'With write access you skip the fork: clone the repository and push branches to it directly, as the Nova team does.',
       },
+      examples: [
+        {
+          run: 'git remote -v',
+          output: 'origin\t/Users/alex/.gitquest/remotes/nova.git (fetch)\norigin\t/Users/alex/.gitquest/remotes/nova.git (push)',
+          note: 'In GitQuest, https://git.nova.example/nova.git is redirected to a local folder that plays GitHub. On GitHub this would read https://github.com/nova/nova.git.',
+        },
+        {
+          run: 'git remote add upstream https://git.nova.example/nova.git',
+          note: 'Prints nothing. In a fork you add the original as upstream, so you can fetch the team\'s main while pushing to your own copy.',
+        },
+        {
+          run: 'git fetch upstream',
+          output:
+            'From /Users/alex/.gitquest/remotes/nova\n' +
+            ' * [new branch]      feature/markdown -> upstream/feature/markdown\n' +
+            ' * [new branch]      main             -> upstream/main',
+          note: 'Every branch of the original now has an upstream/ copy. git merge upstream/main brings its news into your branch.',
+        },
+        {
+          run: 'gh repo fork nova/nova --clone',
+          note: 'On real GitHub: creates alex/nova, clones it, and sets origin to your fork and upstream to nova/nova in one step. Level 11 runs gh for real.',
+        },
+      ],
       remember: 'Clone = copy on your machine; fork = copy on GitHub that can send PRs back.',
     },
     {
@@ -37,9 +60,8 @@ export const lesson7: Lesson = {
       id: 'pr-anatomy',
       title: 'Anatomy of a pull request',
       body:
-        'A pull request is not a Git object. It is a GitHub page that says "please merge this branch into that one": the base branch (where it goes, usually main) and the compare branch (your work). So every PR starts with a branch you pushed: `git switch -c feature/markdown`, commit, `git push -u origin feature/markdown`. One branch per PR; new commits pushed to it update the PR automatically.\n\n' +
-        'The description explains why. Writing `Closes #12` (or fixes, resolves) links issue 12 and closes it when the PR is merged into the default branch. A draft PR shows work in progress: CI runs, but it cannot be merged and code owners are not asked to review until you mark it ready.\n\n' +
-        'A committed `.github/pull_request_template.md` pre-fills every new description with the team\'s checklist.',
+        'A pull request is not a Git object. It is a GitHub page that says "please merge this branch into that one": the base branch (where it goes, usually main) and the compare branch (your work). So every PR starts with a branch you pushed, never with main. New commits pushed to that branch update the PR by themselves.\n\n' +
+        'The description explains why. `Closes #12` (or fixes, resolves) links issue 12 and closes it when the PR is merged into the default branch. A draft PR shows work in progress: CI runs, but it cannot be merged until you mark it ready. A committed `.github/pull_request_template.md` pre-fills every description.',
       diagram: {
         kind: 'flow',
         nodes: [
@@ -54,6 +76,30 @@ export const lesson7: Lesson = {
           { from: 'checks', to: 'main', label: 'Merge' },
         ],
       },
+      examples: [
+        {
+          run: 'git switch -c feature/markdown',
+          output: "Switched to a new branch 'feature/markdown'",
+          note: 'Your uncommitted editor.ts change comes along to the new branch.',
+        },
+        {
+          run: 'git commit -am "feat: markdown editor"',
+          output: '[feature/markdown bb4978e] feat: markdown editor\n 1 file changed, 1 insertion(+), 1 deletion(-)',
+          note: 'The commit is on feature/markdown; main still points at Initial commit.',
+        },
+        {
+          run: 'git push -u origin feature/markdown',
+          output:
+            'To /Users/alex/.gitquest/remotes/nova.git\n' +
+            ' * [new branch]      feature/markdown -> feature/markdown\n' +
+            "branch 'feature/markdown' set up to track 'origin/feature/markdown'.",
+          note: 'The branch now exists on origin, and -u links it, so later a plain git push or git pull knows where to go. This is what a PR is opened from.',
+        },
+        {
+          run: 'gh pr create --base main --title "feat: markdown editor" --body "Closes #12"',
+          note: 'On real GitHub this opens PR #7 from the current branch and prints its URL. In this level the PR is simulated: pushing the branch is your part.',
+        },
+      ],
       remember: 'A PR = a pushed branch + a request to merge it into base.',
     },
     {
@@ -61,150 +107,294 @@ export const lesson7: Lesson = {
       id: 'reviewing',
       title: 'Reviewing on GitHub',
       body:
-        'The Files changed tab shows the diff of base...compare: what the branch changes since it forked. Tick Viewed on each file to track progress; it unticks itself if the file changes again. Click a line number to comment, drag to comment on a range.\n\n' +
-        'A suggestion block in a comment proposes replacement lines; the author can press Commit suggestion, and GitHub creates that commit on the PR branch, on the server. Your local branch is now behind, so pull (`git pull --rebase`) before pushing new commits, or your push is rejected.\n\n' +
-        'Comments are gathered into a review with one outcome: Comment (no verdict), Approve, or Request changes (blocks merging when reviews are required, until that reviewer approves or the review is dismissed). Reply in threads and mark them resolved as you fix things; then re-request a review.',
+        'The Files changed tab shows what the branch changes since it left main. Reviewers comment on lines, then finish with one outcome: Comment, Approve, or Request changes (which blocks merging when reviews are required, until that reviewer approves).\n\n' +
+        'A suggestion block proposes replacement lines, and Commit suggestion creates that commit on the PR branch, on the server. Your local branch is now behind origin, so your next push is rejected until you pull. `git pull --rebase` puts your new commits on top of the reviewer\'s and keeps the PR history straight.',
       diagram: {
         kind: 'code',
         title: 'A suggestion in a review comment',
         text:
-          'Samir commented on editor.ts line 3:\n' +
+          'Samir commented on editor.ts line 1:\n' +
           '  Use the GFM flavour so tables work.\n' +
           '  ```suggestion\n' +
-          "  export const format = 'markdown-gfm';\n" +
+          "  export const editor = 'markdown-gfm';\n" +
           '  ```\n' +
           '  [Commit suggestion]   -> a new commit on feature/markdown',
       },
+      examples: [
+        {
+          run: 'git commit -m "test: markdown editor"',
+          output: '[feature/markdown 504a7d3] test: markdown editor\n 1 file changed, 1 insertion(+)\n create mode 100644 editor.test.ts',
+          note: 'After git add editor.test.ts, the test Samir asked for is committed locally.',
+        },
+        {
+          run: 'git push',
+          output:
+            'To /Users/alex/.gitquest/remotes/nova.git\n' +
+            ' ! [rejected]        feature/markdown -> feature/markdown (fetch first)\n' +
+            "error: failed to push some refs to '/Users/alex/.gitquest/remotes/nova.git'\n" +
+            'hint: Updates were rejected because the remote contains work that you do not\n' +
+            'hint: have locally. ...',
+          note: '"fetch first": origin has a commit you lack, Samir\'s suggestion. Git refuses rather than drop it.',
+        },
+        {
+          run: 'git pull --rebase',
+          output:
+            'From /Users/alex/.gitquest/remotes/nova\n' +
+            '   bb4978e..c66a2ab  feature/markdown -> origin/feature/markdown\n' +
+            'Successfully rebased and updated refs/heads/feature/markdown.',
+          note: "Git fetched Samir's commit and replayed your test commit on top of it.",
+        },
+        {
+          run: 'git log --oneline -3',
+          output:
+            '320e3bd (HEAD -> feature/markdown) test: markdown editor\n' +
+            'c66a2ab (origin/feature/markdown) Apply suggestion from code review\n' +
+            'bb4978e feat: markdown editor',
+          note: 'Your test (new hash 320e3bd) sits on the suggestion. A plain git push now goes through.',
+        },
+      ],
       remember: 'Someone else can commit to your PR branch on GitHub: pull before you push.',
     },
     {
       kind: 'concept',
-      id: 'updating-pr',
-      title: 'Keeping a PR up to date',
+      id: 'amend-pr',
+      title: 'Amend and force-with-lease',
       body:
-        'To fix something, push more commits; or, to keep the PR tidy, amend or rebase your own branch and push with `git push --force-with-lease`. Rewriting is fine on your PR branch because nobody builds on it; reviewers can compare versions with the "compare" link or `git range-diff`.\n\n' +
-        'When main moves on, GitHub may say the branch is out of date. The Update branch button merges main into your branch on the server (or rebases it, if you choose "Update with rebase"). Locally it is `git fetch` then `git merge origin/main` (or `git rebase origin/main` plus a force-with-lease push).\n\n' +
-        '"This branch has conflicts" means that merge cannot be automatic. GitHub\'s web editor handles simple text conflicts and commits a merge of main into your branch. For anything bigger (many files, binaries, a deleted file) do it locally: merge origin/main, resolve, commit, push.',
+        'To answer a review you can push a new commit (easy to re-review) or rewrite your own commits and push the new version (one clean commit per idea). Rewriting is fine on your own PR branch because nobody builds on it; reviewers compare versions with the PR\'s compare link or `git range-diff`.\n\n' +
+        'An amend replaces the last commit with a new one, so origin still has the old one and a normal push is rejected. `--force-with-lease` overwrites the branch only if it is still where you last saw it; plain `--force` would also erase a commit a reviewer pushed in the meantime.',
       diagram: {
         kind: 'before-after',
-        command: 'git fetch && git merge origin/main && git push',
+        command: 'git commit -a --amend --no-edit && git push --force-with-lease',
+        before: {
+          kind: 'graph',
+          commits: [
+            { id: 'bb4978e', message: 'feat: markdown editor', parents: [], lane: 'pr' },
+            { id: 'c66a2ab', message: 'Apply suggestion from code review', parents: ['bb4978e'], lane: 'pr' },
+            { id: '320e3bd', message: 'test: markdown editor', parents: ['c66a2ab'], lane: 'pr', refs: ['HEAD → feature/markdown', 'origin/feature/markdown'] },
+          ],
+          head: '320e3bd',
+        },
+        after: {
+          kind: 'graph',
+          commits: [
+            { id: 'bb4978e', message: 'feat: markdown editor', parents: [], lane: 'pr' },
+            { id: 'c66a2ab', message: 'Apply suggestion from code review', parents: ['bb4978e'], lane: 'pr' },
+            { id: '320e3bd', message: 'test: markdown editor (old)', parents: ['c66a2ab'], lane: 'old', ghost: true },
+            { id: '538295f', message: 'test: markdown editor', parents: ['c66a2ab'], lane: 'pr', refs: ['HEAD → feature/markdown', 'origin/feature/markdown'] },
+          ],
+          head: '538295f',
+        },
+        caption: 'Same message, new commit with the fixed test name. The old one is replaced on origin too.',
+      },
+      examples: [
+        {
+          run: 'git commit -a --amend --no-edit',
+          output:
+            '[feature/markdown 538295f] test: markdown editor\n' +
+            ' Date: Wed Nov 25 14:32:16 2026 +0530\n' +
+            ' 1 file changed, 1 insertion(+)\n' +
+            ' create mode 100644 editor.test.ts',
+          note: "Ines's nit (markdown-gfm in the test name) is folded into the test commit, which gets a new hash.",
+        },
+        {
+          run: 'git status -sb',
+          output: '## feature/markdown...origin/feature/markdown [ahead 1, behind 1]',
+          note: 'Ahead by the new commit, behind by the old one: the two histories have split.',
+        },
+        {
+          run: 'git push',
+          output:
+            'To /Users/alex/.gitquest/remotes/nova.git\n' +
+            ' ! [rejected]        feature/markdown -> feature/markdown (non-fast-forward)\n' +
+            '...',
+          note: 'A normal push never removes commits from the server, and this one would remove 320e3bd.',
+        },
+        {
+          run: 'git push --force-with-lease',
+          output: 'To /Users/alex/.gitquest/remotes/nova.git\n + 320e3bd...538295f feature/markdown -> feature/markdown (forced update)',
+          note: 'The + and "forced update" show the rewrite. It went through because origin was still at 320e3bd, the commit you last fetched.',
+        },
+      ],
+      remember: 'Rewriting your own PR branch: amend, then git push --force-with-lease.',
+    },
+    {
+      kind: 'concept',
+      id: 'updating-pr',
+      title: 'Update branch and PR conflicts',
+      body:
+        'When main moves on, GitHub may say the branch is out of date. The Update branch button merges main into your branch on the server (or rebases it, with "Update with rebase"). Locally it is `git fetch` then `git merge origin/main`, then a push. Fetch first: your origin/main only moves when you fetch.\n\n' +
+        '"This branch has conflicts" means that merge cannot be automatic. GitHub\'s web editor handles simple text conflicts; for anything bigger, merge locally where you can run the app and tests: resolve each file, `git add` it, commit, push. The PR turns mergeable again.',
+      diagram: {
+        kind: 'before-after',
+        command: 'git fetch && git merge --no-edit origin/main && git push',
         before: {
           kind: 'graph',
           commits: [
             { id: 'A', message: 'Initial commit', parents: [], lane: 'main' },
-            { id: 'E', message: 'feat: markdown editor', parents: ['A'], lane: 'pr', refs: ['HEAD → feature/markdown'] },
-            { id: 'V', message: 'release: 1.1', parents: ['A'], lane: 'main', refs: ['origin/main'] },
+            { id: 'T', message: 'test: markdown editor', parents: ['A'], lane: 'pr', refs: ['HEAD → feature/markdown'] },
+            { id: 'V', message: 'chore: version 1.1 (#6)', parents: ['A'], lane: 'main', refs: ['origin/main'] },
           ],
-          head: 'E',
+          head: 'T',
         },
         after: {
           kind: 'graph',
           commits: [
             { id: 'A', message: 'Initial commit', parents: [], lane: 'main' },
-            { id: 'E', message: 'feat: markdown editor', parents: ['A'], lane: 'pr' },
-            { id: 'V', message: 'release: 1.1', parents: ['A'], lane: 'main', refs: ['origin/main'] },
-            { id: 'U', message: "Merge remote-tracking branch 'origin/main'", parents: ['E', 'V'], lane: 'pr', refs: ['HEAD → feature/markdown', 'origin/feature/markdown'] },
+            { id: 'T', message: 'test: markdown editor', parents: ['A'], lane: 'pr' },
+            { id: 'V', message: 'chore: version 1.1 (#6)', parents: ['A'], lane: 'main', refs: ['origin/main'] },
+            { id: 'U', message: "Merge remote-tracking branch 'origin/main' into feature/markdown", parents: ['T', 'V'], lane: 'pr', refs: ['HEAD → feature/markdown', 'origin/feature/markdown'] },
           ],
           head: 'U',
         },
-        caption: 'The PR branch now contains main\'s latest work, which is exactly what the Update branch button does.',
+        caption: "The PR branch now contains Yanis's version 1.1, which is exactly what the Update branch button does.",
       },
-      remember: 'Out of date or conflicting: bring main into the PR branch, resolve, push.',
+      examples: [
+        {
+          run: 'git fetch',
+          output: 'From /Users/alex/.gitquest/remotes/nova\n   3cfbe36..dced5df  main       -> origin/main',
+          note: "Yanis's version 1.1 arrives in origin/main. Your branches have not moved.",
+        },
+        {
+          run: 'git merge --no-edit origin/main',
+          output: "Merge made by the 'ort' strategy.\n app.ts | 2 +-\n 1 file changed, 1 insertion(+), 1 deletion(-)",
+          note: 'Run on feature/markdown, not main: the merge commit brings app.ts 1.1 into the PR. git push then updates the PR.',
+        },
+        {
+          run: 'git merge origin/main',
+          output: 'Auto-merging editor.ts\nCONFLICT (content): Merge conflict in editor.ts\nAutomatic merge failed; fix conflicts and then commit the result.',
+          note: "Later, after another git fetch: Ines's autosave PR rewrote the same line of editor.ts, so Git stops and asks you.",
+        },
+        {
+          run: 'cat editor.ts',
+          output:
+            '<<<<<<< HEAD\n' +
+            "export const editor = 'markdown-gfm';\n" +
+            '=======\n' +
+            "export const editor = 'rich-text';\n" +
+            'export const autosave = true;\n' +
+            '>>>>>>> origin/main',
+          note: "Your side, then main's. Keep the markdown-gfm line and the autosave line, delete the markers, then git add editor.ts, git commit --no-edit, git push.",
+        },
+      ],
+      remember: 'Out of date or conflicting: fetch, merge origin/main into the PR branch, resolve, push.',
     },
     {
       kind: 'concept',
       id: 'merge-options',
       title: 'The three merge buttons',
       body:
-        'Create a merge commit is `git merge --no-ff`: every PR commit is kept and a merge commit with two parents marks where the PR landed. Good when the individual commits are meaningful. Squash and merge combines the whole PR into one new commit on main: clean history, one commit per PR, ideal for messy small branches. Rebase and merge replays each commit on top of main with new hashes and no merge commit.\n\n' +
-        'Repository settings choose which buttons exist; a "require linear history" rule forbids merge commits. Teams usually allow one or two to keep history consistent.\n\n' +
-        'After a squash or rebase merge, your branch\'s own commits are not in main (main has copies), so `git branch -d` refuses: check the PR is merged, then `git branch -D`. "Automatically delete head branches" removes the server branch after merge. Auto-merge merges the PR by itself as soon as the required reviews and checks pass.',
+        'Create a merge commit is `git merge --no-ff`: every PR commit is kept and a merge commit with two parents marks where the PR landed. Squash and merge combines the whole PR into one new commit on main: one commit per PR, ideal for messy small branches. Rebase and merge replays each commit on top of main with new hashes and no merge commit.\n\n' +
+        'Repository settings choose which buttons exist; teams usually allow one or two. Auto-merge merges a PR by itself once the required reviews and checks pass.\n\n' +
+        'After a squash or rebase merge, your branch\'s own commits are not in main (main has copies), so once origin\'s branch is gone `git branch -d` refuses. Check the PR is merged, then use `-D`.',
       diagram: {
         kind: 'code',
-        title: 'Same PR (commits c1, c2), three results on main',
+        title: 'PR #7 (commits F1, F2 on feature/markdown), three results on main',
         text:
-          'Create a merge commit   A---B-------M      M has parents B and c2\n' +
+          'Create a merge commit   A---B-------M      M has two parents: B and F2\n' +
           '                             \\     /\n' +
-          '                              c1--c2\n' +
+          '                              F1--F2\n' +
           '\n' +
-          'Squash and merge        A---B---S          S = c1 + c2, one new commit\n' +
+          'Squash and merge        A---B---S          S = F1 + F2, one new commit\n' +
           '\n' +
-          "Rebase and merge        A---B---c1'--c2'   copies, new hashes",
+          "Rebase and merge        A---B---F1'--F2'   copies, new hashes\n" +
+          '\n' +
+          'B = feat: autosave (#8), F1 = feat: markdown editor, F2 = test: markdown editor',
       },
+      examples: [
+        {
+          run: 'git pull --ff-only',
+          output:
+            'Updating 3cfbe36..9622edc\n' +
+            'Fast-forward\n' +
+            ' app.ts    | 2 +-\n' +
+            ' editor.ts | 3 ++-\n' +
+            ' 2 files changed, 3 insertions(+), 2 deletions(-)',
+          note: "After git switch main: your local main catches up with version 1.1 and Ines's autosave before you merge into it.",
+        },
+        {
+          run: 'git merge --no-ff --no-edit feature/markdown',
+          output:
+            "Merge made by the 'ort' strategy.\n" +
+            ' editor.test.ts | 1 +\n' +
+            ' editor.ts      | 2 +-\n' +
+            ' 2 files changed, 2 insertions(+), 1 deletion(-)\n' +
+            ' create mode 100644 editor.test.ts',
+          note: 'feature/markdown already contained main, so a plain merge would only fast-forward. --no-ff records the merge anyway, like the button.',
+        },
+        {
+          run: 'git cat-file -p 895386c | head -3',
+          output:
+            'tree 0b9913139790a080d241558ac4da6f24039089f4\n' +
+            'parent 9622edc6bff111731181ff822d7078dc5e7d41c5\n' +
+            'parent 0e30e38565090b548cc65d74befff5fdbbb813cb',
+          note: "The merge commit has two parents: main's last commit first, the PR branch second. Parent 1 is what git revert -m 1 goes back to.",
+        },
+        {
+          run: 'git branch -d fix/readme-typo',
+          output:
+            "error: the branch 'fix/readme-typo' is not fully merged\n" +
+            "hint: If you are sure you want to delete it, run 'git branch -D fix/readme-typo'",
+          note: "Later, after Lea squash-merged the typo PR and you deleted origin's branch: the squash commit is a copy, so Git cannot see your commit in main. -D is safe once the PR shows Merged.",
+        },
+      ],
       remember: 'Merge commit keeps, squash combines, rebase copies; squashed branches need -D.',
-    },
-    {
-      kind: 'concept',
-      id: 'repo-settings',
-      title: 'Repository settings and your profile',
-      body:
-        'Settings are the house rules for every PR in the repository, agents\' PRs included, and only admins can change them. Under General, Features turns Issues, Discussions, Projects and the Wiki on or off. The Pull Requests section picks which merge buttons exist (merge commit, squash, rebase), whether auto-merge is allowed, whether head branches are deleted automatically after a merge, and whether Update branch is always offered. Other pages hold collaborators and teams, branch rules, webhooks, secrets and code security.\n\n' +
-        'Every checkbox is also an API field, so you can set it from the terminal and repeat it on every repository: `gh repo edit` has flags for the common ones, and `gh api -X PATCH repos/{owner}/{repo} -F field=value` sets any field (gh fills in owner and repo from the current folder).\n\n' +
-        'Your profile README: create a public repository named exactly like your username (you/you) with a README.md, and GitHub shows it at the top of github.com/you. An organization does the same with `profile/README.md` in a public repository called `.github`, which also supplies default issue templates and community files (CONTRIBUTING, SECURITY) to its repositories that have none.',
-      diagram: {
-        kind: 'code',
-        title: 'Squash only, tidy branches, from the terminal',
-        text:
-          '$ gh repo edit --enable-squash-merge --enable-merge-commit=false \\\n' +
-          '    --enable-rebase-merge=false --delete-branch-on-merge --enable-auto-merge\n' +
-          '$ gh api -X PATCH repos/{owner}/{repo} -F allow_update_branch=true\n' +
-          "$ gh api repos/{owner}/{repo} --jq '.allow_merge_commit, .delete_branch_on_merge'\n" +
-          'false\n' +
-          'true',
-      },
-      remember: 'Settings decide what every PR can do; gh repo edit and gh api set them from the terminal.',
     },
     {
       kind: 'concept',
       id: 'revert-and-stacks',
       title: 'The Revert button and stacked PRs',
       body:
-        'On a merged PR, the Revert button creates a new branch and a new PR whose single commit undoes the merge (for a merge commit that is `git revert -m 1 <merge>`). Nothing is rewritten, and the revert itself is reviewed and merged like any PR.\n\n' +
-        'Stacked PRs split a big change into small dependent ones: PR #8 targets main, PR #9 targets PR #8\'s branch, so reviewers only see the new part. When #8 merges and its branch is deleted, GitHub retargets #9 to main. If #8 was squash-merged, rebase #9 onto main with `git rebase --onto origin/main feature/tags-model`, and use `--update-refs` to move a whole local stack at once.\n\n' +
-        'Stacking by hand means a lot of rebasing and retargeting, so tools keep the books. Graphite\'s `gt`: `gt create -m "feat: tags UI"` commits your staged changes on a new branch stacked on the current one, `gt submit --stack` pushes every branch and opens or updates one PR each, and `gt sync` pulls main, restacks the rest and offers to delete merged branches. git-town works with plain branches: `git town append feature/tags-ui` starts a child branch, `git town sync --stack` updates the whole stack, `git town propose` opens the PR. spr makes each commit its own PR: `git spr update` turns the commits on your branch into a stack of PRs. Underneath they rebase and force-push with a lease, exactly as you would by hand.',
+        'On a merged PR, the Revert button opens a new PR whose single commit undoes the merge, which is `git revert -m 1` on the merge commit. Nothing is rewritten, so work pushed on top of it stays. To bring the feature back later, revert the revert: Git considers the old commits already merged.\n\n' +
+        'Stacked PRs split a big change into small dependent ones: PR #12 targets main, PR #13 targets #12\'s branch, so reviewers only see the new part. When #12 is squash-merged, rebase #13 onto main with `git rebase --onto`, and push with a lease. Tools such as Graphite (`gt`), git-town and spr automate the rebasing and retargeting.',
       diagram: {
         kind: 'graph',
         commits: [
-          { id: 'A', message: 'Initial commit', parents: [], lane: 'main', refs: ['main'] },
-          { id: 'T1', message: 'feat: tags model', parents: ['A'], lane: 'pr8', refs: ['feature/tags-model (PR #8 -> main)'] },
-          { id: 'T2', message: 'feat: tags UI', parents: ['T1'], lane: 'pr9', refs: ['HEAD → feature/tags-ui (PR #9 -> tags-model)'] },
+          { id: 'A', message: "Merge branch 'pr-11'", parents: [], lane: 'main', refs: ['main'] },
+          { id: 'T1', message: 'feat: tags model', parents: ['A'], lane: 'pr12', refs: ['feature/tags-model (PR #12 -> main)'] },
+          { id: 'T2', message: 'feat: tags UI', parents: ['T1'], lane: 'pr13', refs: ['HEAD → feature/tags-ui (PR #13 -> feature/tags-model)'] },
         ],
         head: 'T2',
-        caption: 'PR #9 shows only T2, because its base is PR #8\'s branch.',
+        caption: "PR #13 shows only T2, because its base is PR #12's branch.",
       },
-      remember: 'Revert button = a reviewed revert PR; stacked PR = base on the previous PR\'s branch.',
+      examples: [
+        {
+          run: 'git log --oneline -3',
+          output:
+            'cae9f78 (HEAD -> main, origin/main, origin/HEAD) chore: version 1.2\n' +
+            "895386c Merge branch 'feature/markdown'\n" +
+            '9622edc feat: autosave (#8)',
+          note: "After git pull --ff-only: Yanis's 1.2 is on top of the PR #7 merge, so the merge is HEAD~1. Resetting would erase his work.",
+        },
+        {
+          run: 'git revert --no-edit HEAD~1',
+          output: 'error: commit 895386c58c7ca0778d1a9bd6c95f4448d153c60e is a merge but no -m option was given.\nfatal: revert failed',
+          note: 'A merge has two parents, so Git needs to know which side to go back to.',
+        },
+        {
+          run: 'git revert -m 1 --no-edit HEAD~1',
+          output:
+            "[main e88687a] Revert \"Merge branch 'feature/markdown'\"\n" +
+            ' Date: Wed Nov 25 14:32:34 2026 +0530\n' +
+            ' 2 files changed, 1 insertion(+), 2 deletions(-)\n' +
+            ' delete mode 100644 editor.test.ts',
+          note: "-m 1 means main's side: the PR's changes are undone in a new commit, version 1.2 stays. git push shares it.",
+        },
+        {
+          run: 'git rebase --onto origin/main feature/tags-model feature/tags-ui',
+          output: 'Successfully rebased and updated refs/heads/feature/tags-ui.',
+          note: 'After Lea squash-merged PR #12 and you fetched: only the commits after feature/tags-model (the tags UI) are replayed on main. Then git push --force-with-lease.',
+        },
+      ],
+      remember: "Revert button = git revert -m 1 in a reviewed PR; stacked PR = base on the previous PR's branch.",
     },
     {
       kind: 'concept',
-      id: 'issues-projects',
-      title: 'Issues, Projects, Discussions and notifications',
+      id: 'protection-settings',
+      title: 'Protected main, settings and CODEOWNERS',
       body:
-        'Issues track bugs and tasks. Labels sort them (bug, good first issue), milestones group them toward a release, assignees say who owns them, and sub-issues break a large issue into parts. Issue forms in `.github/ISSUE_TEMPLATE/` ask reporters the right questions.\n\n' +
-        '`#12` in any comment links issue 12 (`nova/icons#3` for another repo). Closing keywords (close, fix, resolve and their forms) in a PR description close the issue on merge, but only when the PR targets the default branch; you can also link a PR in its Development sidebar.\n\n' +
-        'Projects are tables, boards and roadmaps built from issues and PRs across repositories, with custom fields (status, priority, iteration) and built-in automations, such as moving an item to Done when its PR merges. Discussions are a forum inside the repository for questions, ideas and announcements: threaded, with an answer that can be marked, and an issue can become a discussion or the other way round. A wiki is a set of Markdown pages for longer docs, itself a Git repository you can clone (`nova.wiki.git`).\n\n' +
-        'Notifications follow what you watch. Watch a repository for all activity, only threads you take part in, or chosen events such as releases; GitHub also subscribes you to threads you open, comment on, are assigned or are @mentioned in. The inbox at github.com/notifications filters with queries like `reason:review-requested is:unread`, and Settings > Notifications sends email for each organization to the address you choose.',
-      diagram: {
-        kind: 'code',
-        title: 'PR description',
-        text:
-          '## Markdown editor\n' +
-          '\n' +
-          'Adds GFM rendering to the editor.\n' +
-          '\n' +
-          'Closes #12\n' +
-          'Related to #15 (stays open)',
-      },
-      remember: 'Closes #N closes the issue when the PR merges into the default branch.',
-    },
-    {
-      kind: 'concept',
-      id: 'governance',
-      title: 'Roles, protection, CODEOWNERS and merge queue',
-      body:
-        'An organization owns repositories instead of a person. Owners manage members, billing and policies; members are grouped into teams (teams can nest), and each team gets a role per repository: Read, Triage (manage issues), Write (push), Maintain (settings short of destructive ones), Admin. Access then follows the team, and `@nova/core` in CODEOWNERS or a review request means all of it. Give the least role that works.\n\n' +
-        'Organizations can require two-factor authentication for every member. With SAML single sign-on (GitHub Enterprise Cloud), members also sign in through the company\'s identity provider, so leaving the company ends their access, and tokens and SSH keys must be authorized for the organization before they work there. The audit log (organization Settings > Audit log) records who did what and when, such as a member added, a repository made public or deleted (`action:repo.destroy`), a rule changed. A repository\'s Insights tab shows contributors, commit activity, traffic and the dependency graph.\n\n' +
-        'Branch protection rules (or the newer, layered rulesets, which can cover many repositories and tags) can require a PR, a number of approvals, passing status checks, an up-to-date branch, linear history, signed commits, and block force pushes and deletion. Then a direct push to main is rejected, and your only way in is a PR.\n\n' +
-        '`.github/CODEOWNERS` maps paths to owners, who are requested automatically and can be required to approve; the last matching line wins. A merge queue lines PRs up, tests each one combined with main and the PRs ahead of it, then merges them in order, so a busy main never breaks because two green PRs conflict logically.',
+        'Branch protection rules, or the newer rulesets that can cover many branches and repositories, can require a PR, approvals, passing checks, an up-to-date branch, linear history or signed commits, and block force pushes. A direct push to main is then rejected with "GH006: Protected branch update failed". This sandbox does not enforce it, so the habit is yours.\n\n' +
+        'Repository settings are the house rules for every PR, agents\' included: which merge buttons exist, auto-merge, deleting head branches after merge, the Update branch button. Each checkbox is also an API field: `gh repo edit` sets the common ones from the terminal.\n\n' +
+        '`.github/CODEOWNERS` maps paths to owners, who are requested automatically and can be required to approve; for each file the last matching line wins. A merge queue tests each PR combined with main and the PRs ahead of it before merging, so two green PRs cannot break main together.',
       diagram: {
         kind: 'code',
         title: '.github/CODEOWNERS',
@@ -215,17 +405,164 @@ export const lesson7: Lesson = {
           'sync/        @lea @nova/backend\n' +
           '# a PR touching docs/guide.md requests @ines (last match wins)',
       },
+      examples: [
+        {
+          run: 'git status -sb',
+          output: '## main...origin/main [ahead 1]',
+          note: 'You committed the README typo fix on main by habit. With protection on, pushing this would be rejected.',
+        },
+        {
+          run: 'git switch -c fix/readme-typo',
+          output: "Switched to a new branch 'fix/readme-typo'",
+          note: 'A new label on the same commit: the fix now belongs to fix/readme-typo too.',
+        },
+        {
+          run: 'git push -u origin fix/readme-typo',
+          output:
+            'To /Users/alex/.gitquest/remotes/nova.git\n' +
+            ' * [new branch]      fix/readme-typo -> fix/readme-typo\n' +
+            "branch 'fix/readme-typo' set up to track 'origin/fix/readme-typo'.",
+          note: 'The fix is on origin as a branch, ready for a PR.',
+        },
+        {
+          run: 'git branch -f main origin/main',
+          output: "branch 'main' set up to track 'origin/main'.",
+          note: 'Moves the main label back to origin/main without touching your files (you are on fix/readme-typo, so main is free to move).',
+        },
+      ],
       remember: 'Protection decides how code gets into main; CODEOWNERS decides who must look.',
     },
     {
       kind: 'concept',
-      id: 'security',
-      title: 'Security features',
+      id: 'releases-and-more',
+      title: 'Releases, Packages, Pages, gists and webhooks',
       body:
-        'Dependabot reads your dependency manifests: alerts flag known vulnerable versions, security updates open PRs that bump them, and version updates (configured in `.github/dependabot.yml`) keep everything current. Secret scanning finds tokens in your history; push protection blocks a push that contains one before it lands (bypassing it requires a reason).\n\n' +
-        'Code scanning with CodeQL analyses the code itself for vulnerabilities such as injection or unsafe path handling. Turn on default setup in Settings > Code security (advanced setup commits a workflow you can tune instead). It scans pushes and PRs to the default branch; results land in the Security tab, and on a PR new findings appear as annotations on the diff and as a CodeQL check that rules can require. It is free on public repositories; private ones need a paid GitHub security product.\n\n' +
-        'A `SECURITY.md` tells researchers how to report a vulnerability privately instead of opening a public issue, and private vulnerability reporting gives them a form for it.\n\n' +
-        'Automation needs credentials, so give each the least power: a fine-grained personal access token limited to the repositories and permissions it needs, with an expiry; a GitHub App for integrations (per-repository install, short-lived tokens, acts as a bot); a deploy key for a server that needs one repository over SSH, read-only unless writing is required. Avoid classic tokens with broad scopes.',
+        'A GitHub Release is built on a Git tag: notes (GitHub can generate them from merged PRs) plus downloadable files. `git push` does not send tags, so push the tag by name. GitHub Packages hosts container images at `ghcr.io/OWNER/NAME` and npm, Maven, NuGet and RubyGems packages next to the code.\n\n' +
+        'GitHub Pages serves a static site at `https://you.github.io/repo/`, from a branch or from an Actions workflow. A gist is a small Git repository of a few files; a secret gist is unlisted, not private, so anyone with the URL can read it. Codespaces is a cloud development machine set up by `.devcontainer/devcontainer.json`; pressing `.` on a repository opens github.dev, an editor without a terminal.\n\n' +
+        'A webhook makes GitHub POST a JSON payload to your URL on chosen events (push, pull_request, release), signed in the `X-Hub-Signature-256` header: your server must check that signature before trusting it.',
+      diagram: {
+        kind: 'flow',
+        nodes: [
+          { id: 'tag', label: 'tag v1.0', detail: 'annotated, on main', row: 0 },
+          { id: 'origin', label: 'origin', detail: 'refs/tags/v1.0', row: 0 },
+          { id: 'release', label: 'Release v1.0', detail: 'notes + files on GitHub', row: 0 },
+        ],
+        edges: [
+          { from: 'tag', to: 'origin', label: 'git push origin v1.0' },
+          { from: 'origin', to: 'release', label: 'gh release create v1.0' },
+        ],
+      },
+      examples: [
+        {
+          run: 'git pull --ff-only',
+          output:
+            'From /Users/alex/.gitquest/remotes/nova\n' +
+            '   e88687a..976e6d4  main       -> origin/main\n' +
+            'Updating e88687a..976e6d4\n' +
+            'Fast-forward\n' +
+            ' README.md | 2 +-\n' +
+            ' 1 file changed, 1 insertion(+), 1 deletion(-)',
+          note: "On main: Lea's squash commit arrives. Tag what was released, so pull first.",
+        },
+        { run: 'git tag -a v1.0 -m "Nova 1.0"', note: 'Prints nothing. An annotated tag records who tagged, when, and why.' },
+        {
+          run: 'git push origin v1.0',
+          output: 'To /Users/alex/.gitquest/remotes/nova.git\n * [new tag]         v1.0 -> v1.0',
+          note: 'Now origin has the tag, and a release can be built on it: gh release create v1.0 --generate-notes.',
+        },
+        {
+          run: 'git push origin --delete fix/readme-typo',
+          output: 'To /Users/alex/.gitquest/remotes/nova.git\n - [deleted]         fix/readme-typo',
+          note: 'The merged branch is gone from origin. Delete your local copy with git branch -D fix/readme-typo.',
+        },
+      ],
+      remember: 'A release is a pushed tag plus notes and files.',
+    },
+    {
+      kind: 'concept',
+      id: 'agent-prs',
+      title: "Reviewing an agent's PR locally, and gh",
+      body:
+        'GitHub keeps every pull request under `refs/pull/<number>/head`, even one from a fork that has no branch on origin. Fetch that ref into a local branch and you have exactly the PR\'s commits on your Mac, where you can run the app and the tests. `gh pr checkout 11` does the same in one step (add `--worktree` to give it its own folder).\n\n' +
+        'The Copilot coding agent takes an issue assigned to it, works in its own environment, pushes a `copilot/` branch and opens a PR. Review it like a teammate\'s: protection, required reviews and checks still apply, and a person decides whether to merge.\n\n' +
+        'The `gh` command line does most of the website from the terminal, which also makes it the natural tool for agents: create, check out, review and merge PRs, read CI logs, and call any API endpoint with `gh api`.',
+      diagram: {
+        kind: 'code',
+        title: 'gh essentials',
+        text:
+          'gh auth login / gh auth status\n' +
+          'gh pr create --fill --draft --base main\n' +
+          'gh pr list | gh pr view 7 | gh pr checkout 11 | gh pr diff 11\n' +
+          'gh pr review 11 --approve | --request-changes -b "Add a test"\n' +
+          'gh pr checks 11 --watch\n' +
+          'gh pr merge 11 --squash --delete-branch --auto\n' +
+          'gh run view --log-failed\n' +
+          'gh api repos/nova/nova/pulls',
+      },
+      examples: [
+        {
+          run: 'git fetch origin pull/11/head:pr-11',
+          output: 'From /Users/alex/.gitquest/remotes/nova\n * [new ref]         refs/pull/11/head -> pr-11',
+          note: "Nova Bot's PR #11 is now the local branch pr-11, though origin has no branch for it.",
+        },
+        {
+          run: 'git log --oneline main..pr-11',
+          output: '5408263 (pr-11) feat: export notes as CSV',
+          note: 'Commits in pr-11 that main lacks: exactly one.',
+        },
+        {
+          run: 'git diff --stat main...pr-11',
+          output: ' export.test.ts | 1 +\n export.ts      | 1 +\n 2 files changed, 2 insertions(+)',
+          note: 'Three dots: what the PR changes since it left main, the same view as Files changed. The test Lea asked for is there.',
+        },
+        {
+          run: 'git merge --no-ff --no-edit pr-11',
+          output:
+            "Merge made by the 'ort' strategy.\n" +
+            ' export.test.ts | 1 +\n' +
+            ' export.ts      | 1 +\n' +
+            ' 2 files changed, 2 insertions(+)\n' +
+            ' create mode 100644 export.test.ts\n' +
+            ' create mode 100644 export.ts',
+          note: 'On main, after reviewing: one merge commit lands the PR. git push shares it.',
+        },
+      ],
+      remember: 'Agent PRs are still PRs: fetch them, run them, same review, same protection.',
+    },
+    {
+      kind: 'concept',
+      id: 'issues-projects',
+      title: 'Issues, Projects, Discussions and notifications',
+      body:
+        'Issues track bugs and tasks. Labels sort them (bug, good first issue), milestones group them toward a release, assignees say who owns them, and sub-issues break a big one into parts. Issue forms in `.github/ISSUE_TEMPLATE/` ask reporters the right questions. `#12` in any comment links issue 12, and closing keywords in a PR close it on merge into the default branch.\n\n' +
+        'Projects are tables, boards and roadmaps built from issues and PRs across repositories, with custom fields and automations such as moving an item to Done when its PR merges. Discussions are a forum inside the repository, and a wiki is a set of Markdown pages that is itself a Git repository (`nova.wiki.git`).\n\n' +
+        'Notifications follow what you watch, plus threads you open, comment on, are assigned or @mentioned in. Search understands qualifiers: `is:pr is:open review-requested:@me`, `repo:nova/nova is:issue label:bug no:assignee`.',
+      diagram: {
+        kind: 'code',
+        title: 'PR description',
+        text: '## Markdown editor\n\nAdds GFM rendering to the editor.\n\nCloses #12\nRelated to #15 (stays open)',
+      },
+      examples: [
+        {
+          run: 'gh issue create --title "Markdown tables do not render" --label bug',
+          note: 'On real GitHub this opens an issue (say #12) and prints its URL. A PR saying Closes #12 then closes it on merge.',
+        },
+        { run: 'gh issue list --label bug', note: 'Lists the open issues labelled bug, one line each with number and title.' },
+        {
+          run: 'gh search prs --review-requested=@me --state=open',
+          note: 'Your review queue across repositories: the same query as review-requested:@me is:open in the search box.',
+        },
+      ],
+      remember: 'Closes #N closes the issue when the PR merges into the default branch.',
+    },
+    {
+      kind: 'concept',
+      id: 'security',
+      title: 'Access and security',
+      body:
+        'An organization owns repositories instead of a person. Members are grouped into teams, and each team gets a role per repository: Read, Triage, Write, Maintain, Admin; give the least that works. Organizations can require 2FA, and with SAML single sign-on members sign in through the company, so leaving it ends their access. The audit log records who changed what; Insights shows contributors and traffic.\n\n' +
+        'Dependabot flags vulnerable dependencies and opens PRs that bump them. Secret scanning finds tokens in your history, and push protection blocks a push that contains one. CodeQL code scanning finds vulnerabilities in the code and annotates PRs. A `SECURITY.md` tells researchers how to report privately.\n\n' +
+        'Automation needs credentials, so give each the least power: a fine-grained token limited to one repository and the exact permissions, with an expiry; a GitHub App for integrations; a read-only deploy key for one server. Avoid classic tokens with broad scopes.',
       diagram: {
         kind: 'flow',
         nodes: [
@@ -240,74 +577,48 @@ export const lesson7: Lesson = {
           { from: 'pr', to: 'main', label: 'merge' },
         ],
       },
-      remember: 'Scan dependencies, secrets and code; give every token the least power it needs.',
-    },
-    {
-      kind: 'concept',
-      id: 'releases-and-more',
-      title: 'Releases, Packages, Pages, gists and webhooks',
-      body:
-        'A GitHub Release is built on a Git tag: notes (which GitHub can generate from merged PRs) plus downloadable files. Tag locally with `git tag -a v1.0 -m "Nova 1.0"` and `git push origin v1.0`, or let `gh release create` make the tag. GitHub Packages hosts packages next to the code: container images at `ghcr.io/OWNER/NAME`, plus npm, Maven, NuGet and RubyGems packages. A workflow publishes with its `GITHUB_TOKEN` once it has `permissions: packages: write`.\n\n' +
-        'GitHub Pages serves a static site at `https://you.github.io/repo/` (or your own domain), either straight from a branch (its root or `/docs` folder) or, when the site needs a build step, from an Actions workflow that builds and deploys it. Gists (gist.github.com) are snippets of one or a few files, each a small Git repository you can clone and push to; a secret gist is unlisted, not private, so anyone with the URL can read it. Codespaces gives you a cloud development machine configured by `.devcontainer/devcontainer.json`; pressing `.` on a repository opens github.dev, a browser editor without a terminal.\n\n' +
-        'A webhook (Settings > Webhooks) makes GitHub send an HTTP POST with a JSON payload to your URL when chosen events happen: push, pull_request, issues, release. Each delivery is signed with your secret in the `X-Hub-Signature-256` header, and your server must check that signature before trusting it. Recent Deliveries shows every request and response and can redeliver one.\n\n' +
-        'Search understands qualifiers: `is:pr is:open review-requested:@me`, `repo:nova/nova is:issue label:bug no:assignee`, and code search like `repo:nova/nova path:src/ API_KEY`.',
-      diagram: {
-        kind: 'code',
-        title: 'Shipping v1.0',
-        text:
-          '$ git switch main && git pull --ff-only\n' +
-          '$ git tag -a v1.0 -m "Nova 1.0"\n' +
-          '$ git push origin v1.0\n' +
-          '$ gh release create v1.0 --generate-notes\n' +
-          'https://github.com/nova/nova/releases/tag/v1.0',
-      },
-      remember: 'A release is a pushed tag plus notes and files.',
-    },
-    {
-      kind: 'concept',
-      id: 'copilot-and-gh',
-      title: 'Copilot coding agent and the gh CLI',
-      body:
-        'The Copilot coding agent takes an issue assigned to Copilot (or a task from chat), works in its own temporary environment, pushes to a `copilot/` branch and opens a pull request. You review it like any teammate\'s PR and comment to ask for changes; branch protection, required reviews and checks still apply, and a human decides whether to merge.\n\n' +
-        'The `gh` command line does most of the website from the terminal, which also makes it the natural tool for agents. Log in once with `gh auth login`, then create, check out, review and merge PRs without leaving the shell. `gh api` calls any REST or GraphQL endpoint, and `gh extension install` adds commands.',
-      diagram: {
-        kind: 'code',
-        title: 'gh essentials',
-        text:
-          'gh auth login / gh auth status\n' +
-          'gh repo clone nova/nova | gh repo fork --clone | gh repo create | gh repo view --web\n' +
-          'gh pr create --fill --draft --base main\n' +
-          'gh pr list | gh pr view 7 | gh pr checkout 7 | gh pr diff 7\n' +
-          'gh pr review 7 --approve | --request-changes -b "..."\n' +
-          'gh pr checks 7 --watch\n' +
-          'gh pr merge 7 --squash --delete-branch --auto\n' +
-          'gh issue create | gh issue list --label bug\n' +
-          'gh run list | gh run view --log-failed\n' +
-          'gh release create v1.0 --generate-notes\n' +
-          'gh api repos/nova/nova/pulls',
-      },
-      remember: 'Agent PRs are still PRs: same review, same protection.',
+      examples: [
+        { run: 'gh auth status', note: 'Shows which account gh uses and the scopes of its token: check them before handing gh to a script or an agent.' },
+        {
+          run: 'gh repo edit --enable-secret-scanning --enable-secret-scanning-push-protection',
+          note: 'Turns on secret scanning, then push protection, for the current repository (admin only).',
+        },
+        {
+          run: 'gh secret set NOVA_API_KEY',
+          note: 'Prompts for the value and stores it as an encrypted Actions secret, so the key never sits in a file or the history.',
+        },
+      ],
+      remember: 'Least role for people, least power for tokens; scan dependencies, secrets and code.',
     },
     {
       kind: 'commands',
       id: 'commands',
       title: 'Git behind the GitHub buttons',
       rows: [
-        { command: 'git switch -c feature/x && git push -u origin feature/x', does: 'Start a PR: a branch on origin with upstream tracking.' },
-        { command: 'git pull --rebase', does: 'Get commits made on the PR branch on GitHub (suggestions) before pushing.' },
-        { command: 'git commit --amend && git push --force-with-lease', does: 'Tidy your own PR branch without clobbering others\' pushes.', danger: true },
-        { command: 'git fetch && git merge origin/main', does: '"Update branch" / resolve PR conflicts locally.' },
-        { command: 'git merge --no-ff feature/x', does: '"Create a merge commit".' },
-        { command: 'git merge --squash feature/x && git commit', does: '"Squash and merge".' },
-        { command: 'git rebase main (then fast-forward)', does: '"Rebase and merge".' },
-        { command: 'git revert -m 1 <merge>', does: '"Revert" on a merged PR.' },
-        { command: 'git branch -f main origin/main', does: 'Put a local main back on the server\'s main (not checked out).', danger: true },
-        { command: 'git rebase --onto origin/main <old-base>', does: 'Restack a PR after its base PR was squash-merged.' },
-        { command: 'git tag -a v1.0 -m "msg" && git push origin v1.0', does: 'Tag a release and publish the tag.' },
-        { command: 'git push origin --delete feature/x', does: 'Delete the branch on GitHub.' },
-        { command: 'git branch -D feature/x', does: 'Delete a squash-merged branch locally (-d refuses).', danger: true },
-        { command: 'gh pr create / checkout / review / merge', does: 'Pull requests from the terminal.' },
-        { command: 'gh run view --log-failed', does: 'Read why CI failed.' },
+        { command: 'git switch -c <branch> && git push -u origin <branch>', does: 'Start a PR: a branch on origin with upstream tracking.', example: 'git push -u origin feature/markdown' },
+        { command: 'git pull --rebase', does: 'Get commits made on the PR branch on GitHub (suggestions) before pushing.', example: 'git pull --rebase' },
+        {
+          command: 'git commit --amend && git push --force-with-lease',
+          does: "Tidy your own PR branch without clobbering others' pushes.",
+          example: 'git commit -a --amend --no-edit && git push --force-with-lease',
+          danger: true,
+        },
+        { command: 'git fetch && git merge origin/main', does: '"Update branch" / resolve PR conflicts locally.', example: 'git merge --no-edit origin/main' },
+        { command: 'git remote add upstream <url>', does: 'Track the original repository from a fork.', example: 'git remote add upstream https://git.nova.example/nova.git' },
+        { command: 'git merge --no-ff <branch>', does: '"Create a merge commit".', example: 'git merge --no-ff --no-edit feature/markdown' },
+        { command: 'git merge --squash <branch> && git commit', does: '"Squash and merge".', example: 'git merge --squash fix/readme-typo && git commit -m "docs: fix README typo (#10)"' },
+        { command: 'git rebase main <branch> (then fast-forward)', does: '"Rebase and merge".', example: 'git rebase main feature/tags-ui && git switch main && git merge --ff-only feature/tags-ui' },
+        { command: 'git revert -m 1 <merge>', does: '"Revert" on a merged PR.', example: 'git revert -m 1 --no-edit HEAD~1' },
+        { command: 'git branch -f main origin/main', does: "Put a local main back on the server's main (not checked out).", example: 'git branch -f main origin/main', danger: true },
+        { command: 'git rebase --onto origin/main <old-base> <branch>', does: 'Restack a PR after its base PR was squash-merged.', example: 'git rebase --onto origin/main feature/tags-model feature/tags-ui' },
+        { command: 'git fetch origin pull/<n>/head:<branch>', does: 'Fetch any PR, even from a fork, into a local branch.', example: 'git fetch origin pull/11/head:pr-11' },
+        { command: 'git tag -a <tag> -m "msg" && git push origin <tag>', does: 'Tag a release and publish the tag.', example: 'git tag -a v1.0 -m "Nova 1.0" && git push origin v1.0' },
+        { command: 'git push origin --delete <branch>', does: 'Delete the branch on GitHub.', example: 'git push origin --delete fix/readme-typo' },
+        { command: 'git branch -D <branch>', does: 'Delete a squash-merged branch locally (-d refuses).', example: 'git branch -D fix/readme-typo', danger: true },
+        { command: 'gh pr create / checkout / review / merge', does: 'Pull requests from the terminal.', example: 'gh pr checkout 11' },
+        { command: 'gh repo edit', does: 'Change repository settings from the terminal.', example: 'gh repo edit --enable-squash-merge --enable-merge-commit=false --delete-branch-on-merge' },
+        { command: 'gh release create <tag>', does: 'Create a GitHub Release on a pushed tag.', example: 'gh release create v1.0 --generate-notes' },
+        { command: 'gh run view --log-failed', does: 'Read why CI failed.', example: 'gh run view --log-failed' },
       ],
     },
     {
@@ -316,15 +627,15 @@ export const lesson7: Lesson = {
       title: 'GitHub mistakes and the way out',
       items: [
         {
-          mistake: 'Push to the PR branch rejected after a reviewer used Commit suggestion.',
-          fix: 'The server has a commit you lack. git pull --rebase, then git push.',
+          mistake: 'git push prints "! [rejected] feature/markdown -> feature/markdown (fetch first)" after a reviewer used Commit suggestion.',
+          fix: 'The server has a commit you lack. git pull --rebase, then git push. Never --force here.',
         },
         {
-          mistake: 'Committed to main, and the push is rejected by branch protection.',
-          fix: 'git switch -c fix/x, git push -u origin fix/x, open a PR, then git branch -f main origin/main to reset local main.',
+          mistake: 'Committed to main, and the push is rejected by branch protection (GH006).',
+          fix: 'git switch -c fix/readme-typo, git push -u origin fix/readme-typo, open a PR, then git branch -f main origin/main.',
         },
         {
-          mistake: 'git branch -d says the branch is not fully merged, though the PR was squash-merged.',
+          mistake: '"error: the branch \'fix/readme-typo\' is not fully merged", though the PR was squash-merged.',
           fix: 'Squash wrote a new commit, so Git cannot see the merge. Confirm the PR is merged on GitHub, then git branch -D.',
         },
         {
@@ -332,8 +643,8 @@ export const lesson7: Lesson = {
           fix: 'Closing keywords only work when the PR targets the default branch. Close it by hand or link it in the Development sidebar.',
         },
         {
-          mistake: 'Force-pushed a PR branch with --force and erased a teammate\'s commit.',
-          fix: 'Always use --force-with-lease. Recover the lost commit from the teammate\'s clone or the PR timeline, which still lists it.',
+          mistake: "Force-pushed a PR branch with --force and erased a teammate's commit.",
+          fix: "Always use --force-with-lease. Recover the lost commit from the teammate's clone or the PR timeline, which still lists it.",
         },
         {
           mistake: 'Reverted a merged PR, fixed the branch, merged it again, and most of the feature is still missing.',
@@ -365,30 +676,45 @@ export const lesson7: Lesson = {
         'Base is where the changes go, compare is where they come from. Reversed, the PR would propose merging main into your feature branch.',
     },
     {
-      id: 'q-squash-delete',
-      question: 'Your PR was squash-merged. Locally, git branch -d fix/readme-typo refuses. Why?',
+      id: 'q-push-rejected',
+      question:
+        'Samir pressed Commit suggestion on PR #7. You commit your test and git push prints "! [rejected] feature/markdown -> feature/markdown (fetch first)". What next?',
       options: [
-        { id: 'a', text: 'The branch is still checked out on GitHub' },
-        { id: 'b', text: 'main holds a new squash commit, not your branch\'s commits, so Git sees them as unmerged' },
-        { id: 'c', text: 'Branches with a / in the name need -D' },
-        { id: 'd', text: 'You must delete the remote branch first' },
+        { id: 'a', text: 'git push --force, since it is your branch' },
+        { id: 'b', text: 'git pull --rebase, then git push' },
+        { id: 'c', text: 'Delete the branch on origin and push it again' },
+        { id: 'd', text: 'Open a second PR with your test' },
       ],
       correct: 'b',
       explanation:
-        'Squash merges copy the changes into one new commit. Your original commits are not ancestors of main, so -d (which checks that) refuses. After confirming the PR merged, -D is safe.',
+        "The suggestion is a real commit on origin's feature/markdown. Pulling with rebase puts your test on top of it, and the push then fast-forwards. A force push would delete Samir's commit.",
+    },
+    {
+      id: 'q-squash-delete',
+      question:
+        "Lea squash-merged your typo PR and you deleted origin's branch. git branch -d fix/readme-typo prints \"error: the branch 'fix/readme-typo' is not fully merged\". Why?",
+      options: [
+        { id: 'a', text: 'The branch is still checked out on GitHub' },
+        { id: 'b', text: "main holds a new squash commit, not your branch's commit, so Git sees it as unmerged" },
+        { id: 'c', text: 'Branches with a / in the name need -D' },
+        { id: 'd', text: 'Lea has not pushed the squash commit yet' },
+      ],
+      correct: 'b',
+      explanation:
+        'A squash merge copies the changes into one new commit. Your original commit is not an ancestor of main, so -d (which checks exactly that) refuses. After confirming the PR merged, -D is safe.',
     },
     {
       id: 'q-revert-pr',
-      question: 'Merged PR #7 (merge commit M) breaks the app, and Yanis already pushed more work on top. How do you undo PR #7 from the terminal?',
+      question: 'Merged PR #7 (merge commit 895386c) breaks the app, and Yanis already pushed version 1.2 on top. How do you undo PR #7?',
       options: [
-        { id: 'a', text: 'git reset --hard M^1 and git push --force' },
-        { id: 'b', text: 'git revert -m 1 M and git push' },
-        { id: 'c', text: 'git revert M and git push' },
+        { id: 'a', text: 'git reset --hard 895386c^1 and git push --force' },
+        { id: 'b', text: 'git revert -m 1 895386c and git push' },
+        { id: 'c', text: 'git revert 895386c and git push' },
         { id: 'd', text: 'Delete the feature/markdown branch on GitHub' },
       ],
       correct: 'b',
       explanation:
-        'Reverting with -m 1 adds a commit that removes what the merge brought while keeping Yanis\'s work, with a normal push. Without -m Git refuses on a merge, reset would erase Yanis\'s commits, and deleting the branch changes nothing in main.',
+        "-m 1 adds a commit that removes what the merge brought while keeping Yanis's 1.2, with a normal push. Without -m Git says the commit is a merge and stops, reset would erase Yanis's commit, and deleting the branch changes nothing in main.",
     },
     {
       id: 'q-secret-gist',
@@ -430,26 +756,13 @@ export const lesson7: Lesson = {
         'For each file, the last pattern that matches decides the owners. docs/guide.md matches both lines, and docs/ comes last, so only @ines is requested.',
     },
     {
-      id: 'q-merge-queue',
-      question: 'Two PRs are each green against main, but merged together they break the build. Which feature prevents that?',
-      options: [
-        { id: 'a', text: 'Draft pull requests' },
-        { id: 'b', text: 'A merge queue' },
-        { id: 'c', text: 'Auto-merge' },
-        { id: 'd', text: 'Squash and merge' },
-      ],
-      correct: 'b',
-      explanation:
-        'A merge queue tests each PR combined with main and the PRs ahead of it before merging. Auto-merge only waits for each PR\'s own checks, so it would happily merge both.',
-    },
-    {
       id: 'q-least-privilege',
       question: 'A nightly script must read the contents of one private repository. Which credential follows least privilege?',
       options: [
         { id: 'a', text: 'Your classic token with the repo scope' },
         { id: 'b', text: 'A fine-grained token for that one repository with read-only contents and an expiry' },
         { id: 'c', text: 'Your GitHub password in an environment variable' },
-        { id: 'd', text: 'An organization owner\'s token' },
+        { id: 'd', text: "An organization owner's token" },
       ],
       correct: 'b',
       explanation:

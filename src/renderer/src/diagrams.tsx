@@ -69,40 +69,40 @@ export function HistoryDiagram({ commits, headBranch, nextCommit, lostLabel = 'u
       <div style={{ width: layout.width }}>
         <svg role="img" aria-label={label} width={layout.width} height={layout.height} className="history-svg">
           {layout.nodes.map((n) => (
-            <path key={`v${n.commit.hash}`} d={`M${n.x} ${n.y + 8} V${layout.height}`} stroke="#30363d" strokeWidth="1" opacity={n.commit.reachable ? 1 : 0.5} />
+            <path key={`v${n.commit.hash}`} d={`M${n.x} ${n.y + 8} V${layout.height}`} style={{ stroke: 'var(--border)' }} strokeWidth="1" opacity={n.commit.reachable ? 1 : 0.5} />
           ))}
           {layout.edges.map((e, i) => (
-            <path key={i} d={e.d} stroke={e.color} strokeWidth="2" fill="none" opacity={e.faded ? 0.4 : 1} strokeDasharray={e.faded ? '4 4' : undefined} />
+            <path key={i} d={e.d} style={{ stroke: e.color }} strokeWidth="2" fill="none" opacity={e.faded ? 0.4 : 1} strokeDasharray={e.faded ? '4 4' : undefined} />
           ))}
           {layout.earlier && (
             <g aria-hidden="true">
-              <path d={`M${layout.earlier.x} ${layout.earlier.y + 8} V${layout.height}`} stroke="#30363d" strokeWidth="1" />
-              <circle cx={layout.earlier.x - 6} cy={layout.earlier.y} r="5" fill="#0d1117" stroke="#9198a1" strokeWidth="1.5" />
-              <circle cx={layout.earlier.x} cy={layout.earlier.y} r="6" fill="#9198a1" />
-              <text x={layout.earlier.x} y={layout.earlier.y - 18} textAnchor="middle" fontSize="12" fill="#9198a1">{hidden.length} earlier</text>
+              <path d={`M${layout.earlier.x} ${layout.earlier.y + 8} V${layout.height}`} style={{ stroke: 'var(--border)' }} strokeWidth="1" />
+              <circle cx={layout.earlier.x - 6} cy={layout.earlier.y} r="5" style={{ fill: 'var(--canvas)', stroke: 'var(--fg-muted)' }} strokeWidth="1.5" />
+              <circle cx={layout.earlier.x} cy={layout.earlier.y} r="6" style={{ fill: 'var(--fg-muted)' }} />
+              <text x={layout.earlier.x} y={layout.earlier.y - 18} textAnchor="middle" fontSize="12" style={{ fill: 'var(--fg-muted)' }}>{hidden.length} earlier</text>
             </g>
           )}
           {layout.next && (
             <>
-              <path d={`M${layout.next.fromX} ${layout.next.fromY} H${layout.next.x}`} stroke="#9198a1" strokeWidth="2" strokeDasharray="4 4" />
-              <path d={`M${layout.next.x} ${layout.next.y + 8} V${layout.height}`} stroke="#3fb950" strokeWidth="1" strokeDasharray="3 3" />
-              <circle cx={layout.next.x} cy={layout.next.y} r="8" fill="#0d1117" stroke="#3fb950" strokeWidth="2" strokeDasharray="3 3" />
-              <text x={layout.next.x} y={layout.next.y - 18} textAnchor="middle" fill="#3fb950" fontSize="12">next commit</text>
+              <path d={`M${layout.next.fromX} ${layout.next.fromY} H${layout.next.x}`} style={{ stroke: 'var(--fg-muted)' }} strokeWidth="2" strokeDasharray="4 4" />
+              <path d={`M${layout.next.x} ${layout.next.y + 8} V${layout.height}`} style={{ stroke: 'var(--success)' }} strokeWidth="1" strokeDasharray="3 3" />
+              <circle cx={layout.next.x} cy={layout.next.y} r="8" style={{ fill: 'var(--canvas)', stroke: 'var(--success)' }} strokeWidth="2" strokeDasharray="3 3" />
+              <text x={layout.next.x} y={layout.next.y - 18} textAnchor="middle" style={{ fill: 'var(--success)' }} fontSize="12">next commit</text>
             </>
           )}
           {layout.nodes.map((n) => (
             <g key={n.commit.hash} opacity={n.commit.reachable ? 1 : 0.45}>
               {n.commit.isHead ? (
                 <>
-                  <circle cx={n.x} cy={n.y} r="9" fill="#0d1117" stroke={n.color} strokeWidth="2" />
-                  <circle cx={n.x} cy={n.y} r="4" fill={n.color} />
+                  <circle cx={n.x} cy={n.y} r="9" style={{ fill: 'var(--canvas)', stroke: n.color }} strokeWidth="2" />
+                  <circle cx={n.x} cy={n.y} r="4" style={{ fill: n.color }} />
                 </>
               ) : n.commit.reachable ? (
-                <circle cx={n.x} cy={n.y} r="6" fill={n.color} />
+                <circle cx={n.x} cy={n.y} r="6" style={{ fill: n.color }} />
               ) : (
-                <circle cx={n.x} cy={n.y} r="6" fill="#0d1117" stroke={n.color} strokeWidth="2" strokeDasharray="3 2" />
+                <circle cx={n.x} cy={n.y} r="6" style={{ fill: 'var(--canvas)', stroke: n.color }} strokeWidth="2" strokeDasharray="3 2" />
               )}
-              <text x={n.x} y={n.y - 18} textAnchor="middle" className="mono" fontSize="12" fill={n.commit.isHead ? '#e6edf3' : '#9198a1'}>{n.commit.short}</text>
+              <text x={n.x} y={n.y - 18} textAnchor="middle" className="mono" fontSize="12" style={{ fill: n.commit.isHead ? 'var(--fg)' : 'var(--fg-muted)' }}>{n.commit.short}</text>
             </g>
           ))}
         </svg>
@@ -119,12 +119,12 @@ export function HistoryDiagram({ commits, headBranch, nextCommit, lostLabel = 'u
             </li>
           )}
           {[...shown].reverse().map((c, i) => (
-            <CommitCard key={c.hash} commit={c} width={cardW} color={layout.nodes[i]?.color ?? '#9198a1'} lostLabel={lostLabel} />
+            <CommitCard key={c.hash} commit={c} width={cardW} color={layout.nodes[i]?.color ?? 'var(--fg-muted)'} lostLabel={lostLabel} />
           ))}
           {nextCommit && (
             <li className="snap-card next" style={{ width: cardW }}>
-              <span className="small" style={{ color: '#3fb950' }}>git commit would save</span>
-              <SnapshotList files={nextCommit} highlight="#3fb950" />
+              <span className="small" style={{ color: 'var(--success)' }}>git commit would save</span>
+              <SnapshotList files={nextCommit} highlight="var(--success)" />
               <span className="small muted snap-foot">from the index, not disk</span>
             </li>
           )}
@@ -143,11 +143,11 @@ function CommitCard({ commit, width, color, lostLabel }: { commit: CommitView; w
       title={`${commit.short} ${commit.message}${commit.author ? ` (${commit.author})` : ''}${commit.reachable || !lostLabel ? '' : ' — no branch reaches this commit'}`}
     >
       <span className="small muted clamp">{byline}</span>
-      <SnapshotList files={commit.snapshot} highlight="#e6edf3" />
+      <SnapshotList files={commit.snapshot} highlight="var(--fg)" />
       {(commit.refs.length > 0 || (!commit.reachable && lostLabel !== '')) && (
         <span className="snap-foot">
           {commit.refs.map((r) => (
-            <span key={r} className="ref mono" style={r.startsWith('HEAD') || r === commit.lane ? { color, background: `${color}1a` } : undefined}>{r}</span>
+            <span key={r} className="ref mono" style={r.startsWith('HEAD') || r === commit.lane ? { color, background: `color-mix(in srgb, ${color} 10%, transparent)` } : undefined}>{r}</span>
           ))}
           {!commit.reachable && lostLabel && <span className="small muted">{lostLabel}</span>}
         </span>
@@ -234,18 +234,18 @@ export function AreasGrid({ areas, storageKey }: { areas: readonly AreaFile[]; s
   );
   const arrows = (fwd: string, back: ReactNode) => (
     <div className="area-arrows">
-      <span>{fwd}<svg aria-hidden="true" width="60" height="10" viewBox="0 0 60 10"><path d="M0 5h56M52 1l4 4-4 4" stroke="#9198a1" strokeWidth="1.5" fill="none" /></svg></span>
-      <span>{back}<svg aria-hidden="true" width="60" height="10" viewBox="0 0 60 10"><path d="M60 5H4M8 1L4 5l4 4" stroke="#9198a1" strokeWidth="1.5" fill="none" /></svg></span>
+      <span>{fwd}<svg aria-hidden="true" width="60" height="10" viewBox="0 0 60 10"><path d="M0 5h56M52 1l4 4-4 4" style={{ stroke: 'var(--fg-muted)' }} strokeWidth="1.5" fill="none" /></svg></span>
+      <span>{back}<svg aria-hidden="true" width="60" height="10" viewBox="0 0 60 10"><path d="M60 5H4M8 1L4 5l4 4" style={{ stroke: 'var(--fg-muted)' }} strokeWidth="1.5" fill="none" /></svg></span>
     </div>
   );
   return (
     <>
       <div className={`areas-grid${compact ? '' : ' repo'}`} ref={grid}>
-        {box('Disk', 'files right now', (a) => a.disk, unstaged, '#d29922', (a) => areaStatus(a).disk, (a) => areaStatus(a).disk ?? '')}
+        {box('Disk', 'files right now', (a) => a.disk, unstaged, 'var(--attention)', (a) => areaStatus(a).disk, (a) => areaStatus(a).disk ?? '')}
         {arrows('git add', 'git restore')}
-        {box('Index', 'the next commit', (a) => a.index, staged, '#3fb950', (a) => areaStatus(a).index, (a) => SHORT_INDEX[areaStatus(a).index ?? ''] ?? '', anyStaged)}
+        {box('Index', 'the next commit', (a) => a.index, staged, 'var(--success)', (a) => areaStatus(a).index, (a) => SHORT_INDEX[areaStatus(a).index ?? ''] ?? '', anyStaged)}
         {arrows('git commit', <>restore <span className="nowrap">--staged</span></>)}
-        {box('HEAD', 'last commit', (a) => a.head, staged, '#e6edf3', () => null, () => '')}
+        {box('HEAD', 'last commit', (a) => a.head, staged, 'var(--fg)', () => null, () => '')}
       </div>
       {!compact && unchanged > 0 && (
         <p className="areas-fold small muted">
@@ -390,7 +390,7 @@ function BeforeAfter({ diagram: d }: { diagram: Extract<Diagram, { kind: 'before
       <div className="ba-side"><span className="small muted">Before</span><DiagramBody diagram={d.before} /></div>
       <div className="ba-cmd">
         <code>{d.command}</code>
-        <svg aria-hidden="true" width="60" height="10" viewBox="0 0 60 10"><path d="M0 5h56M52 1l4 4-4 4" stroke="#9198a1" strokeWidth="1.5" fill="none" /></svg>
+        <svg aria-hidden="true" width="60" height="10" viewBox="0 0 60 10"><path d="M0 5h56M52 1l4 4-4 4" style={{ stroke: 'var(--fg-muted)' }} strokeWidth="1.5" fill="none" /></svg>
       </div>
       <div className="ba-side"><span className="small muted">After</span><DiagramBody diagram={d.after} /></div>
     </div>
