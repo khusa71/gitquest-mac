@@ -151,6 +151,12 @@ export async function ensureSandbox(paths: GitQuestPaths, player: Person, opts: 
     '\texcludesFile = /dev/null',
     '[pull]',
     '\trebase = false',
+    // No automatic gc or background maintenance: it would prune the unreachable commits the recovery lessons dig
+    // up, and its detached run leaves .git/objects/maintenance.lock appearing and vanishing under undo snapshots.
+    '[gc]',
+    '\tauto = 0',
+    '[maintenance]',
+    '\tauto = false',
     '[advice]',
     '\tdetachedHead = true',
     '[color]',

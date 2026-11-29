@@ -107,6 +107,9 @@ describe('environment', () => {
     await ensureSandbox(paths, PLAYER);
     expect(await sh(paths.data, env, 'config', '--global', 'user.name')).toBe(PLAYER.name);
     expect(await sh(paths.data, env, 'config', '--global', 'init.defaultBranch')).toBe('main');
+    // No auto gc / background maintenance: its maintenance.lock vanishing mid-copy broke undo snapshots.
+    expect(await sh(paths.data, env, 'config', '--global', 'maintenance.auto')).toBe('false');
+    expect(await sh(paths.data, env, 'config', '--global', 'gc.auto')).toBe('0');
     expect(await sh(paths.remote, env, 'rev-parse', '--is-bare-repository')).toBe('true');
     await runSetupCommands(paths.repo, [...ROOT, 'git remote add origin https://git.nova.example/nova.git', 'git push -u origin main'], { env, date: DATE });
     expect(await sh(paths.remote, env, 'rev-parse', 'main')).toBe(await sh(paths.repo, env, 'rev-parse', 'HEAD'));
