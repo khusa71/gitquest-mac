@@ -72,8 +72,8 @@ export const lesson0: Lesson = {
           note: "The only place GitHub appears in the Nova repo is a URL named origin. Point it at GitLab and nothing else in the repository changes.",
         },
         {
-          run: "git init blog",
-          output: "Initialized empty Git repository in /Users/alex/blog/.git/",
+          run: "git init ../blog",
+          output: "Initialized empty Git repository in /Users/alex/GitQuest/blog/.git/",
           note: "A brand new repository for your personal blog: no account, no website, no network. Git alone is enough.",
         },
       ],

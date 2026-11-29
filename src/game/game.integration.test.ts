@@ -1,5 +1,5 @@
 /** Real git in a temporary home: setup → missions → carried-forward story → replay. */
-import { existsSync, mkdtempSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -187,8 +187,10 @@ describe('lesson sandbox', () => {
 
     // Building again is the reset: whatever the player tried is gone.
     writeFileSync(path.join(lesson.repo, 'scratch.txt'), 'tried something\n');
+    mkdirSync(path.join(lesson.root, 'blog')); // `git init ../blog`
     await game.buildLessonSandbox('remotes');
     expect(existsSync(path.join(lesson.repo, 'scratch.txt'))).toBe(false);
+    expect(existsSync(path.join(lesson.root, 'blog'))).toBe(false);
 
     await expect(game.buildLessonSandbox('github-for-real')).rejects.toThrow(/GitHub/);
   });

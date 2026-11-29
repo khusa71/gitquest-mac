@@ -25,21 +25,25 @@ export const lesson1: Lesson = {
       remember: 'Your files are a workspace; .git is the project\'s memory.',
       examples: [
         {
-          run: 'mkdir nova && cd nova && git init',
-          output: 'Initialized empty Git repository in /Users/alex/nova/.git/',
-          note: 'The folder is now a repository. Everything Git knows will live in that .git folder.',
+          run: 'cd .. && git init demo && cd demo',
+          output: 'Initialized empty Git repository in /Users/alex/GitQuest/demo/.git/',
+          note: 'A brand-new repository next to Nova. The folder is now a repository: everything Git knows will live in its .git folder.',
         },
         {
-          run: 'git status',
+          run: 'touch a.txt b.txt && git status',
           output:
-            'On branch main\n\nNo commits yet\n\nUntracked files:\n  (use "git add <file>..." to include in what will be committed)\n\ta.txt\n\tapp.ts\n\tb.txt\n\tbug.txt\n\nnothing added to commit but untracked files present (use "git add" to track)',
-          note: 'After creating the four Nova files: Git sees them but tracks none of them yet. "Untracked" means not part of any commit.',
+            'On branch main\n\nNo commits yet\n\nUntracked files:\n  (use "git add <file>..." to include in what will be committed)\n\ta.txt\n\tb.txt\n\nnothing added to commit but untracked files present (use "git add" to track)',
+          note: 'Git sees the two new files but tracks neither yet. "Untracked" means not part of any commit.',
         },
         {
           run: 'git add . && git commit -m "Initial commit"',
           output:
-            '[main (root-commit) 72807c7] Initial commit\n 4 files changed, 4 insertions(+)\n create mode 100644 a.txt\n create mode 100644 app.ts\n create mode 100644 b.txt\n create mode 100644 bug.txt',
-          note: 'The first commit. "root-commit" means it has no parent; 72807c7 is the start of its hash.',
+            '[main (root-commit) 6e23f94] Initial commit\n 2 files changed, 0 insertions(+), 0 deletions(-)\n create mode 100644 a.txt\n create mode 100644 b.txt',
+          note: 'The first commit. "root-commit" means it has no parent; 6e23f94 is the start of its hash (yours will differ).',
+        },
+        {
+          run: 'cd ../nova',
+          note: 'Back to the Nova repo, where the rest of the lesson runs.',
         },
       ],
     },

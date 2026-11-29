@@ -335,6 +335,8 @@ export class Game {
     if (level === undefined) throw new Error(`Unknown level: ${levelId}`);
     if (level.online) throw new Error("This lesson's examples talk to GitHub, so you try them in the level's missions.");
     const paths = realgit.lessonPaths(this.paths);
+    // The whole ~/GitQuest/lesson folder: examples also make folders next to the repo (`git init ../blog`).
+    await fs.rm(paths.root, { recursive: true, force: true });
     await realgit.ensureSandbox(paths, this.player);
     const env = realgit.sandboxEnv(paths, process.env);
     await rebuildInPlace(paths, rootParts(level.id), { paths, env, player: this.player, resetOrigin: level.remote === true });

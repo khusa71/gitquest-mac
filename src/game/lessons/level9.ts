@@ -609,8 +609,8 @@ export const lesson9: Lesson = {
       remember: 'Try unfamiliar commands in a throwaway repo first, and read the graph before and after.',
       examples: [
         {
-          run: 'git init git-sandbox',
-          output: 'Initialized empty Git repository in .../git-sandbox/.git/',
+          run: 'git init ../git-sandbox',
+          output: 'Initialized empty Git repository in /Users/alex/GitQuest/git-sandbox/.git/',
           note: 'A repository nobody depends on. Copy a messy situation into it and try the fix there first.',
         },
       ],

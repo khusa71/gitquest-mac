@@ -348,18 +348,18 @@ export const lesson6: Lesson = {
         'Git LFS keeps large binaries out of the object store: `git lfs track "*.psd"` writes an attribute, the repository stores a small pointer file, and the content lives on the LFS server. Plain history would keep every version of a big file forever.',
       examples: [
         {
-          run: 'git clone --depth 1 https://git.nova.example/nova.git nova-ci',
-          output: "Cloning into 'nova-ci'...",
-          note: 'A CI-style clone of Nova with only the latest commit.',
+          run: 'git clone --depth 1 "file://$PWD" ../nova-ci',
+          output: "Cloning into '../nova-ci'...",
+          note: 'A CI-style clone of Nova with only the latest commit, next to the repo. The file:// URL makes Git clone the way it would from a server (a plain path ignores --depth).',
         },
         {
-          run: 'git -C nova-ci log --oneline',
+          run: 'git -C ../nova-ci log --oneline',
           output: '058c817 (grafted, HEAD -> main, origin/main, origin/HEAD) chore: add icons submodule',
           note: 'One commit, marked grafted: Git knows history continues but does not have it. blame and log stop here.',
         },
-        { run: 'git -C nova-ci fetch --unshallow', note: 'Prints nothing here. It downloads the rest of the history.' },
+        { run: 'git -C ../nova-ci fetch --unshallow', note: 'Prints nothing here. It downloads the rest of the history.' },
         {
-          run: 'git -C nova-ci log --oneline',
+          run: 'git -C ../nova-ci log --oneline',
           output:
             '058c817 (HEAD -> main, origin/main, origin/HEAD) chore: add icons submodule\n' +
             '148e4b3 fix(tags): sort with localeCompare\n' +
