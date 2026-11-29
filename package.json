@@ -4,6 +4,7 @@
   "version": "0.3.0",
   "private": true,
   "description": "Learn git on your Mac with real git, a real terminal and live diagrams",
+  "author": "khusa71",
   "main": "./out/main/index.js",
   "type": "module",
   "scripts": {
