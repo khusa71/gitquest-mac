@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { GitQuestApi, VoiceStatus } from '../../shared/api';
-import type { LearningPath, LevelSummary, SetupStatus, WorkspaceView } from '../../shared/view-model';
+import { missionsLock, type LearningPath, type LevelSummary, type SetupStatus, type WorkspaceView } from '../../shared/view-model';
 import { GitHubSetup } from './GitHub';
 import { Cross, ThemeIcon } from './icons';
 import { Lesson } from './Lesson';
@@ -88,12 +88,11 @@ export function App({ api, voiceSettingsOpen = false, initialLesson = null }: { 
     else setScreen('levels');
   }, [startMission]);
 
-  // Order inside a level: lesson, quiz, missions, capstone. A level not started yet opens on its lesson.
+  // Order inside a level: lesson, quiz, missions, capstone. Every way into a level's missions comes through here, so
+  // while they're locked (missionsLock) the level opens on its lesson instead.
   // Online levels go through the GitHub consent screen, which starts the level once the sandbox exists.
-  const openLevel = useCallback((level: LevelSummary, fromLesson = false) => {
-    const lessonFirst = !fromLesson && level.lesson.slides > 0 && level.lesson.quizScore === null && level.done === 0
-      && !level.missions.some((m) => m.state === 'current');
-    if (lessonFirst) {
+  const openLevel = useCallback((level: LevelSummary) => {
+    if (missionsLock(level)) {
       setLesson({ levelId: level.id, from: 'levels' });
       return setScreen('lesson');
     }
@@ -155,7 +154,7 @@ export function App({ api, voiceSettingsOpen = false, initialLesson = null }: { 
             <>
               <button type="button" className="link muted" onClick={() => setScreen('levels')}>Levels</button>
               <span className="muted" aria-hidden="true">/</span>
-              {lessonLevel && <><button type="button" className="link muted" onClick={() => openLevel(lessonLevel, true)} title="Go to this level's missions">{levelName(lessonLevel)}</button><span className="muted" aria-hidden="true">/</span></>}
+              {lessonLevel && <><button type="button" className="link muted" onClick={() => openLevel(lessonLevel)} title="Go to this level's missions">{levelName(lessonLevel)}</button><span className="muted" aria-hidden="true">/</span></>}
               <span className="strong" aria-current="page">Lesson</span>
             </>
           )}
@@ -205,7 +204,9 @@ export function App({ api, voiceSettingsOpen = false, initialLesson = null }: { 
           levelId={lesson.levelId}
           levelLabel={lessonLevel ? levelName(lessonLevel) : ''}
           act={act}
-          practice={() => (backToMission ? setScreen('workspace') : lessonLevel ? openLevel(lessonLevel, true) : setScreen('levels'))}
+          practice={() => (backToMission ? setScreen('workspace') : lessonLevel ? openLevel(lessonLevel) : setScreen('levels'))}
+          locked={!backToMission && lessonLevel ? missionsLock(lessonLevel) : null}
+          sandbox={lessonLevel?.online !== true}
           practiceLabel={backToMission ? 'Back to the mission' : (lessonLevel?.missions.length ?? 0) > 0 ? 'Start the missions' : 'Back to levels'}
         />
       )}

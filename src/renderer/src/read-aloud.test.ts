@@ -45,3 +45,37 @@ describe('ChunkQueue', () => {
     expect(done).toBe(1);
   });
 });
+
+describe('pause / resume', () => {
+  it('pauses and resumes in place, and a stop while paused leaves the next reading audible', async () => {
+    const calls: string[] = [];
+    const spoken: { onend?: () => void }[] = [];
+    const g = globalThis as Record<string, unknown>;
+    g.window = {}; // no natural voice: the macOS system voice path
+    g.speechSynthesis = {
+      getVoices: () => [{ name: 'Ava', lang: 'en-US', localService: true, voiceURI: 'ava' }],
+      speak: (u: { onend?: () => void }) => { calls.push('speak'); spoken.push(u); },
+      pause: () => calls.push('pause'),
+      resume: () => calls.push('resume'),
+      cancel: () => calls.push('cancel'),
+      addEventListener() {}, removeEventListener() {},
+    };
+    g.SpeechSynthesisUtterance = class { constructor(readonly text: string) {} };
+    g.AudioContext = class { suspend = async () => void calls.push('suspend'); resume = async () => void calls.push('ctx-resume'); };
+    const { speak, pauseSpeaking, resumeSpeaking, stopSpeaking } = await import('./read-aloud');
+
+    speak('A branch is a label.');
+    pauseSpeaking();
+    resumeSpeaking();
+    expect(calls.slice(-4)).toEqual(['pause', 'suspend', 'resume', 'ctx-resume']);
+    expect(calls.filter((c) => c === 'speak')).toHaveLength(1); // resumed, not restarted
+
+    calls.length = 0;
+    pauseSpeaking();
+    stopSpeaking();
+    // macOS stays paused after a cancel unless resumed, which made the next "Read aloud" silent.
+    expect(calls.slice(-3)).toEqual(['cancel', 'resume', 'ctx-resume']);
+    resumeSpeaking(); // already playing again: nothing to do
+    expect(calls.at(-1)).toBe('ctx-resume');
+  });
+});

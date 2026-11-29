@@ -5,7 +5,7 @@ import { OnlineBar } from './GitHub';
 import { Alert, Check, CheckCircle, CurrentCircle, EmptyCircle } from './icons';
 import { TargetCard, TopicPanels } from './Panels';
 import { Splitter, usePanelSize } from './Splitter';
-import { prefs, speak, stopSpeaking } from './read-aloud';
+import { pauseSpeaking, prefs, resumeSpeaking, speak, stopSpeaking } from './read-aloud';
 import { Terminal } from './Terminal';
 import { MicIcon, SpeakerIcon, TutorPanel, useVoice, type VoiceLine } from './Voice';
 
@@ -74,7 +74,7 @@ export function Workspace({ hidden, sidebarOpen, api, view, act, startMission, o
             <span>zsh · real git</span>
             {view.lastCommand && <span className="term-last mono" title="Last command">{view.lastCommand}</span>}
           </div>
-          <Terminal api={api} />
+          <Terminal io={api.terminal} label="Terminal, zsh in the practice repo" />
         </section>
         {mission && (
           <>
@@ -206,15 +206,20 @@ interface StripProps {
 
 function MissionStrip({ mission, api, act, listening, toggleListen, line, speech }: StripProps) {
   const hintsLeft = mission.hintsTotal - mission.hints.length;
-  const [reading, setReading] = useState(false);
+  const [reading, setReading] = useState<'idle' | 'reading' | 'paused'>('idle');
   const readMission = (): void => {
-    if (reading) {
-      stopSpeaking();
-      return setReading(false);
+    if (reading === 'reading') {
+      pauseSpeaking();
+      return setReading('paused');
     }
-    setReading(true);
-    speak(`${mission.title}. ${mission.outcome?.summary ?? mission.story} ${mission.goal}`, () => setReading(false), undefined, () => document.querySelector('.strip'));
+    if (reading === 'paused') {
+      resumeSpeaking();
+      return setReading('reading');
+    }
+    setReading('reading');
+    speak(`${mission.title}. ${mission.outcome?.summary ?? mission.story} ${mission.goal}`, () => setReading('idle'), undefined, () => document.querySelector('.strip'));
   };
+  const label = reading === 'reading' ? 'Pause reading' : reading === 'paused' ? 'Resume reading' : 'Read the mission aloud';
   useEffect(() => { if (listening) stopSpeaking(); }, [listening]);
 
   // With "Read hints and reasons aloud" on, speak each new hint and each new "not validated yet" reason.
@@ -239,12 +244,12 @@ function MissionStrip({ mission, api, act, listening, toggleListen, line, speech
           <button
             type="button"
             className="btn icon-only"
-            aria-pressed={reading}
-            aria-label={reading ? 'Stop reading' : 'Read the mission aloud'}
-            title={reading ? 'Stop reading' : 'Read the mission aloud'}
+            aria-pressed={reading !== 'idle'}
+            aria-label={label}
+            title={label}
             onClick={readMission}
           >
-            <SpeakerIcon filled={reading} />
+            <SpeakerIcon filled={reading === 'reading'} />
           </button>
           <button
             type="button"

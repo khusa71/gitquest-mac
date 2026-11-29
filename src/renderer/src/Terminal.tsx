@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { Terminal as XTerm } from '@xterm/xterm';
 import { FitAddon } from '@xterm/addon-fit';
-import type { GitQuestApi } from '../../shared/api';
+import type { TerminalIo } from '../../shared/api';
 import { effectiveTheme, onThemeChange } from './theme';
 
 // GitHub Primer terminal colours, one set per theme.
@@ -19,7 +19,7 @@ const LIGHT = {
 };
 const xtermTheme = (t: 'light' | 'dark') => (t === 'light' ? LIGHT : DARK);
 
-export function Terminal({ api }: { api: GitQuestApi }) {
+export function Terminal({ io, label }: { io: TerminalIo; label: string }) {
   const host = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -38,8 +38,8 @@ export function Terminal({ api }: { api: GitQuestApi }) {
     term.loadAddon(fit);
     term.open(el);
     const offTheme = onThemeChange((t) => { term.options.theme = xtermTheme(t); });
-    const offData = api.terminal.onData((d) => term.write(d));
-    const input = term.onData((d) => api.terminal.write(d));
+    const offData = io.onData((d) => term.write(d));
+    const input = term.onData((d) => io.write(d));
     let size = '';
     const ro = new ResizeObserver(() => {
       if (el.clientWidth === 0 || el.clientHeight === 0) return;
@@ -47,7 +47,7 @@ export function Terminal({ api }: { api: GitQuestApi }) {
       const next = `${term.cols}x${term.rows}`;
       if (next !== size) {
         size = next;
-        api.terminal.resize(term.cols, term.rows);
+        io.resize(term.cols, term.rows);
       }
     });
     ro.observe(el);
@@ -59,7 +59,7 @@ export function Terminal({ api }: { api: GitQuestApi }) {
       input.dispose();
       term.dispose();
     };
-  }, [api]);
+  }, [io]);
 
-  return <div ref={host} className="term-host" aria-label="Terminal, zsh in the practice repo" />;
+  return <div ref={host} className="term-host" aria-label={label} />;
 }

@@ -24,6 +24,7 @@ The first time you use the voice tutor, macOS asks for Microphone and Speech Rec
 | Path | What |
 |---|---|
 | `~/GitQuest/nova` | The practice repo. Your terminal opens here. |
+| `~/GitQuest/lesson/nova` | The lesson sandbox: a level's starting repo for trying a lesson's examples, with its own config and origin in `~/.gitquest/lesson/` |
 | `~/.gitquest/gitconfig` | The git config GitQuest uses (set as `GIT_CONFIG_GLOBAL`) |
 | `~/.gitquest/remotes/` | Local bare repos that act as "origin" |
 | `~/.gitquest/snapshots/` | Undo checkpoints |

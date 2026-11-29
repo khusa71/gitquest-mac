@@ -4,7 +4,7 @@ import { existsSync } from 'node:fs';
 import os from 'node:os';
 import { join } from 'node:path';
 import { Game } from '../game';
-import { defaultPaths, type Person } from '../realgit';
+import { defaultPaths, lessonPaths, type Person } from '../realgit';
 import { IPC, NATURAL_VOICES, type VoiceStatus } from '../shared/api';
 import type { LearningPath, WorkspaceView } from '../shared/view-model';
 import { createNeuralVoice } from './neural-voice';
@@ -248,6 +248,35 @@ async function main(): Promise<void> {
     if (ok(cols) && ok(rows)) terminal.resize(cols, rows);
   });
 
+  // Lesson sandbox: a second shell in its own repo (Game.buildLessonSandbox). Nothing here is watched or checked.
+  const lessonTerminal = new Terminal({
+    paths: lessonPaths(paths),
+    send: (data) => send(IPC.lessonTermData, data),
+    onCommandStart: () => {},
+    onCommandDone: () => {},
+  });
+  let lessonBuilt: string | null = null; // level the sandbox currently holds
+  let lessonQueue: Promise<void> = Promise.resolve(); // one build at a time: they share the folder
+  ipcMain.handle(IPC.lessonSandboxOpen, (_e, levelId: unknown, reset: unknown) => {
+    const id = str(levelId, 'levelId');
+    const run = lessonQueue.catch(() => {}).then(async () => {
+      if (lessonBuilt === id && reset !== true) return;
+      lessonBuilt = null;
+      await game.buildLessonSandbox(id);
+      lessonBuilt = id;
+      lessonTerminal.respawn(); // a fresh prompt in the rebuilt repo (the shell starts on its first resize otherwise)
+    });
+    lessonQueue = run;
+    return run;
+  });
+  ipcMain.on(IPC.lessonTermWrite, (_e, data: unknown) => {
+    if (typeof data === 'string') lessonTerminal.write(data);
+  });
+  ipcMain.on(IPC.lessonTermResize, (_e, cols: unknown, rows: unknown) => {
+    const ok = (n: unknown): n is number => Number.isInteger(n) && (n as number) > 0 && (n as number) < 10000;
+    if (ok(cols) && ok(rows)) lessonTerminal.resize(cols, rows);
+  });
+
   // --- window + menu
   const dev = !app.isPackaged;
   const template: MenuItemConstructorOptions[] = [
@@ -310,6 +339,7 @@ async function main(): Promise<void> {
     speech.dispose();
     natural.dispose();
     terminal.kill();
+    lessonTerminal.kill();
     stopWatch?.();
   });
 }

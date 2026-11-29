@@ -2,7 +2,8 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { Diagram, Example, GitQuestApi, Lesson as LessonData, Slide } from '../../shared/api';
 import { DiagramView, inline } from './diagrams';
 import { Check, Cross } from './icons';
-import { speak, stopSpeaking } from './read-aloud';
+import { pauseSpeaking, resumeSpeaking, speak, stopSpeaking } from './read-aloud';
+import { Terminal } from './Terminal';
 
 interface Props {
   api: GitQuestApi;
@@ -13,19 +14,50 @@ interface Props {
   /** Leaves the lesson for the level's missions. */
   practice: () => void;
   practiceLabel: string;
+  /** Why the missions are still locked (see missionsLock), or null when they're open. */
+  locked: string | null;
+  /** The lesson sandbox can hold this level (not the GitHub level). */
+  sandbox: boolean;
 }
 
-export function Lesson({ api, levelId, levelLabel, act, practice, practiceLabel }: Props) {
+export function Lesson({ api, levelId, levelLabel, act, practice, practiceLabel, locked, sandbox }: Props) {
   const [lesson, setLesson] = useState<LessonData | null>(null);
   const [slide, setSlide] = useState(0);
   const [mode, setMode] = useState<'slides' | 'quiz'>('slides');
-  const [reading, setReading] = useState(false);
+  const [reading, setReading] = useState<'idle' | 'reading' | 'paused'>('idle');
   // Changing slide, switching to the quiz or leaving the lesson stops the voice.
   useEffect(() => {
     stopSpeaking();
-    setReading(false);
+    setReading('idle');
   }, [slide, mode]);
   useEffect(() => () => stopSpeaking(), []);
+
+  // The lesson sandbox terminal: the level's starting repo, built on first open, rebuilt by Reset.
+  const [term, setTerm] = useState<'closed' | 'opening' | 'open'>('closed');
+  const [termBusy, setTermBusy] = useState(false);
+  const [termError, setTermError] = useState<string | null>(null);
+  const build = (reset: boolean): Promise<void> =>
+    api.lessonSandbox.open(levelId, reset).then(
+      () => setTermError(null),
+      (e: unknown) => { setTermError(e instanceof Error ? e.message : String(e)); throw e; },
+    );
+  const openTerm = (): Promise<void> => {
+    if (term === 'open') return Promise.resolve();
+    setTerm('opening');
+    return build(false).then(() => setTerm('open'), (e: unknown) => { setTerm('closed'); throw e; });
+  };
+  const resetTerm = (): void => {
+    setTermBusy(true);
+    void build(true).catch(() => {}).finally(() => setTermBusy(false));
+  };
+  /** Types the command at the sandbox prompt (replacing what's there) without running it: the player presses Enter. */
+  const typeIt = (command: string): void => {
+    void openTerm().then(() => {
+      api.lessonSandbox.terminal.write(`\x15${command}`);
+      // ponytail: xterm's input textarea, to put the cursor in the terminal for Enter.
+      requestAnimationFrame(() => document.querySelector<HTMLElement>('.lesson-term .xterm-helper-textarea')?.focus());
+    }, () => {});
+  };
   useEffect(() => {
     act(api.lessons.get(levelId).then(({ lesson: l, progress }) => {
       setLesson(l);
@@ -83,21 +115,29 @@ export function Lesson({ api, levelId, levelLabel, act, practice, practiceLabel 
               <button
                 type="button"
                 className="btn"
-                aria-pressed={reading}
                 onClick={() => {
-                  if (reading) {
-                    stopSpeaking();
-                    setReading(false);
+                  if (reading === 'reading') {
+                    pauseSpeaking();
+                    setReading('paused');
+                  } else if (reading === 'paused') {
+                    resumeSpeaking();
+                    setReading('reading');
                   } else {
-                    setReading(true);
-                    speak(slideText(current), () => setReading(false), undefined, () => document.querySelector('.lesson-slide'));
+                    setReading('reading');
+                    speak(slideText(current), () => setReading('idle'), undefined, () => document.querySelector('.lesson-slide'));
                   }
                 }}
               >
-                {reading ? 'Stop reading' : 'Read aloud'}
+                {reading === 'reading' ? 'Pause' : reading === 'paused' ? 'Resume' : 'Read aloud'}
               </button>
             )}
-            <button type="button" className="btn" onClick={practice}>{practiceLabel}</button>
+            {sandbox && (
+              <button type="button" className="btn" aria-pressed={term !== 'closed'} onClick={() => (term === 'closed' ? void openTerm().catch(() => {}) : setTerm('closed'))}>
+                {term === 'closed' ? 'Open terminal' : 'Close terminal'}
+              </button>
+            )}
+            <button type="button" className="btn" onClick={practice} disabled={locked !== null} aria-describedby={locked ? 'lesson-lock' : undefined}>{practiceLabel}</button>
+            {locked && <p id="lesson-lock" className="small muted lesson-lock">{locked}</p>}
           </div>
         </div>
 
@@ -106,11 +146,11 @@ export function Lesson({ api, levelId, levelLabel, act, practice, practiceLabel 
             <p className="muted">This lesson is still being written. The missions are ready to play.</p>
           </section>
         ) : mode === 'quiz' ? (
-          <Quiz api={api} levelId={levelId} lesson={lesson} act={act} practice={practice} practiceLabel={practiceLabel} />
+          <Quiz api={api} levelId={levelId} lesson={lesson} act={act} practice={practice} practiceLabel={practiceLabel} locked={locked} />
         ) : (
           <>
             <section className="panel subtle lesson-slide" aria-roledescription="slide" aria-labelledby="slide-title">
-              {current && <SlideView slide={current} />}
+              {current && <SlideView slide={current} onType={sandbox ? typeIt : undefined} />}
             </section>
             <nav className="lesson-nav" aria-label="Slides">
               <button type="button" className="btn" disabled={slide === 0} onClick={() => go(slide - 1)}>
@@ -125,17 +165,32 @@ export function Lesson({ api, levelId, levelLabel, act, practice, practiceLabel 
               ) : lesson.quiz.length > 0 ? (
                 <button type="button" className="btn primary" onClick={() => setMode('quiz')}>Take the quiz</button>
               ) : (
-                <button type="button" className="btn primary" onClick={practice}>{practiceLabel}</button>
+                <button type="button" className="btn primary" onClick={practice} disabled={locked !== null}>{practiceLabel}</button>
               )}
             </nav>
           </>
         )}
       </div>
+      {term !== 'closed' && (
+        <aside className="panel lesson-term" aria-label="Lesson sandbox">
+          <div className="lesson-term-head">
+            <p className="small"><span className="strong">Lesson sandbox</span> <span className="mono muted">~/GitQuest/lesson/nova</span></p>
+            <button type="button" className="btn sm" onClick={resetTerm} disabled={term !== 'open' || termBusy} title="Rebuild this level's starting repo">Reset</button>
+          </div>
+          {term === 'open'
+            ? <Terminal io={api.lessonSandbox.terminal} label="Terminal, zsh in the lesson sandbox" />
+            : <p className="small muted lesson-term-note">Setting up this level's starting repo…</p>}
+          {termBusy && <p className="small muted lesson-term-note" role="status">Resetting…</p>}
+          {termError && <p className="small lesson-term-error" role="alert">{termError}</p>}
+          <p className="small muted lesson-term-note">A copy of this level's starting repo. Nothing you do here changes your missions.</p>
+        </aside>
+      )}
+      {termError && term === 'closed' && <p className="small lesson-term-error" role="alert">{termError}</p>}
     </main>
   );
 }
 
-function SlideView({ slide }: { slide: Slide }) {
+function SlideView({ slide, onType }: { slide: Slide; onType: ((command: string) => void) | undefined }) {
   const title = <h2 id="slide-title" className="slide-title">{slide.title}</h2>;
   if (slide.kind === 'commands') {
     return (
@@ -151,7 +206,7 @@ function SlideView({ slide }: { slide: Slide }) {
                 <td><code>{r.command}</code>{r.danger && <span className="danger-tag">Can lose work</span>}</td>
                 <td>
                   {inline(r.does)}
-                  {r.example && <div className="cmd-example"><span className="small muted">Example</span> <code>{r.example}</code></div>}
+                  {r.example && <div className="cmd-example" data-no-read><span className="small muted">Example</span> <code>{r.example}</code></div>}
                 </td>
               </tr>
             ))}
@@ -180,7 +235,7 @@ function SlideView({ slide }: { slide: Slide }) {
     <>
       {title}
       <Concept body={slide.body} diagram={slide.diagram} />
-      {slide.examples && slide.examples.length > 0 && <Examples examples={slide.examples} />}
+      {slide.examples && slide.examples.length > 0 && <Examples examples={slide.examples} onType={onType} />}
       {slide.remember && (
         <p className="remember"><span className="strong">Remember</span><span>{inline(slide.remember)}</span></p>
       )}
@@ -189,14 +244,15 @@ function SlideView({ slide }: { slide: Slide }) {
 }
 
 /** "Try it": each step is a terminal block (command + real output) with a note on what it did. */
-function Examples({ examples }: { examples: readonly Example[] }) {
+function Examples({ examples, onType }: { examples: readonly Example[]; onType: ((command: string) => void) | undefined }) {
   return (
-    <section className="examples" aria-labelledby="try-it">
-      <h3 id="try-it" className="examples-title">Try it in the terminal</h3>
+    <section className="examples" aria-labelledby="try-it" data-no-read>
+      <h3 id="try-it" className="examples-title">{onType ? 'Try it in the terminal' : 'Try it in the missions'}</h3>
       <ol className="plain">
         {examples.map((e, i) => (
           <li key={i} className="example">
             <div className="code-block">
+              {onType && <button type="button" className="btn sm example-type" onClick={() => onType(e.run)} title="Type this command in the lesson sandbox (you press Enter)">Type it</button>}
               <pre className="mono"><span className="prompt" aria-hidden="true">$ </span><span className="strong">{e.run}</span>{e.output && <span className="example-out">{'\n' + e.output}</span>}</pre>
             </div>
             <p className="example-note">{inline(e.note)}</p>
@@ -255,8 +311,8 @@ function Concept({ body, diagram }: { body: string; diagram: Diagram | undefined
 
 // Quiz ----------------------------------------------------------------------------
 
-function Quiz({ api, levelId, lesson, act, practice, practiceLabel }: {
-  api: GitQuestApi; levelId: string; lesson: LessonData; act: Props['act']; practice: () => void; practiceLabel: string;
+function Quiz({ api, levelId, lesson, act, practice, practiceLabel, locked }: {
+  api: GitQuestApi; levelId: string; lesson: LessonData; act: Props['act']; practice: () => void; practiceLabel: string; locked: string | null;
 }) {
   const [index, setIndex] = useState(0);
   const [picked, setPicked] = useState<{ option: string; correct: boolean } | null>(null);
@@ -300,8 +356,9 @@ function Quiz({ api, levelId, lesson, act, practice, practiceLabel }: {
             ? 'Every answer right. You are ready for the missions.'
             : 'Read the explanations again or retry the quiz. Only your latest answer to each question counts.'}
         </p>
+        {locked && <p className="small muted">{locked}</p>}
         <div className="quiz-actions">
-          <button type="button" className="btn primary" onClick={practice}>{practiceLabel}</button>
+          <button type="button" className="btn primary" onClick={practice} disabled={locked !== null}>{practiceLabel}</button>
           <button type="button" className="btn" onClick={retry}>Retry the quiz</button>
         </div>
       </section>
@@ -352,7 +409,6 @@ function slideText(slide: Slide): string {
       return [
         slide.title,
         slide.body.replace(/\n\n/g, ' '),
-        ...(slide.examples ?? []).map((e) => `Try it: \`${e.run}\`. ${e.note}`),
         slide.remember ? `Remember: ${slide.remember}` : '',
       ].filter(Boolean).join('. ');
     case 'commands':

@@ -700,5 +700,10 @@ export function createMockApi(q: URLSearchParams): GitQuestApi {
         return () => termListeners.delete(l);
       },
     },
+    // ponytail: a silent stand-in; the real sandbox needs the main process.
+    lessonSandbox: {
+      open: async () => {},
+      terminal: { write: () => {}, resize: () => {}, onData: () => () => {} },
+    },
   };
 }

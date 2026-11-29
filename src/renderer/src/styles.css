@@ -414,8 +414,10 @@ select.input { padding: 0 8px; }
 .lesson-col { flex: 1 0 auto; width: 100%; max-width: 1280px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
 .lesson-col > .lesson-slide { flex: 0 0 auto; }
 .lesson-col > .lesson-slide.quiz-done { flex: 0 0 auto; }
-.lesson-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 24px; }
-.lesson-actions { display: flex; gap: 8px; flex-shrink: 0; }
+.lesson-top { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 16px 24px; }
+.lesson-top > :first-child { flex: 1 1 360px; min-width: 0; }
+.lesson-actions { display: flex; gap: 8px; flex-shrink: 0; flex-wrap: wrap; justify-content: flex-end; }
+.lesson-lock { flex-basis: 100%; margin: 0; text-align: right; }
 .lesson-slide { display: flex; flex-direction: column; gap: 16px; padding: 24px 32px 32px; min-height: 360px; }
 /* Never squeeze a child (a diagram would scroll inside itself on short windows): the page scrolls instead. */
 .lesson-slide > * { flex-shrink: 0; }
@@ -467,6 +469,20 @@ select.input { padding: 0 8px; }
 .example .prompt { color: var(--success); }
 .example-out { color: var(--fg-muted); }
 .example-note { max-width: 72ch; font-size: 14px; line-height: 22px; }
+.example .code-block { position: relative; }
+.example-type { position: absolute; top: 8px; right: 8px; }
+/* Lesson sandbox: the terminal sits beside the slides and stays in view while the lesson scrolls. */
+.lesson-page:has(> .lesson-term) { flex-direction: row; align-items: flex-start; gap: 24px; }
+.lesson-page:has(> .lesson-term) > .lesson-col { flex: 1 1 0; min-width: 0; }
+.lesson-term { position: sticky; top: 0; flex: 0 0 min(44%, 640px); height: calc(100vh - 52px - 64px); display: flex; flex-direction: column; gap: 8px; padding: 12px; background: var(--inset); }
+.lesson-term-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.lesson-term .term-host { padding: 0; }
+.lesson-term-note { margin: 0; }
+.lesson-term-error { color: var(--danger); margin: 8px 0 0; }
+@media (max-width: 1199px) {
+  .lesson-page:has(> .lesson-term) { flex-direction: column; align-items: stretch; }
+  .lesson-term { position: static; flex: none; height: 360px; }
+}
 .danger-tag { margin-left: 8px; padding: 0 6px; border: 1px solid color-mix(in srgb, var(--danger) 50%, transparent); border-radius: 4px; color: var(--danger); font-size: 12px; white-space: nowrap; }
 .pitfalls { display: flex; flex-direction: column; gap: 12px; }
 .pitfalls li { display: grid; grid-template-columns: minmax(0, 1fr) 40px minmax(0, 1fr); align-items: center; gap: 16px; padding: 12px 16px; border: 1px solid var(--border); border-radius: 6px; background: var(--canvas); }

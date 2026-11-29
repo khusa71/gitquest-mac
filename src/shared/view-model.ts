@@ -51,6 +51,19 @@ export interface LevelSummary {
   readonly lesson: { readonly slides: number; readonly read: boolean; readonly quizScore: number | null; readonly quizTotal: number };
 }
 
+/**
+ * Why the level's missions are still locked, or null when they're open. They unlock once the lesson is read to the
+ * last slide and its quiz finished (any score). A level already under way stays open, so old progress never locks.
+ */
+export function missionsLock(level: LevelSummary): string | null {
+  const { slides, read, quizScore, quizTotal } = level.lesson;
+  const started = level.done > 0 || level.missions.some((m) => m.state !== 'todo');
+  const quizDone = quizTotal === 0 || quizScore !== null;
+  if (slides === 0 || started || (read && quizDone)) return null;
+  if (!read && !quizDone) return 'Read every slide and take the quiz to unlock the missions.';
+  return read ? 'Finish the quiz to unlock the missions.' : 'Read to the last slide to unlock the missions.';
+}
+
 export interface CheckView {
   readonly label: string;
   readonly done: boolean;

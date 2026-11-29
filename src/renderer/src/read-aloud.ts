@@ -143,7 +143,8 @@ const norm = (w: string): string => w.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '
 
 /**
  * Highlights, on screen, the word being read. Spoken words are matched in order to the words shown under `root`
- * (a few may be spoken but not shown, like "Goal:" or "Hint 2."; those keep the previous highlight).
+ * (a few may be spoken but not shown, like "Goal:" or "Hint 2."; those keep the previous highlight). Text shown
+ * but not read (`data-no-read`, like the terminal examples) is skipped, or the words after it would never match.
  */
 class Follow {
   private dom: { node: Text; start: number; end: number; norm: string }[] | null = null;
@@ -155,7 +156,7 @@ class Follow {
     this.dom = [];
     if (!root) return;
     const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
-      acceptNode: (n) => (n.parentElement?.closest('[aria-hidden="true"], button, .sr-only, svg') ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT),
+      acceptNode: (n) => (n.parentElement?.closest('[aria-hidden="true"], button, .sr-only, svg, [data-no-read]') ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT),
     });
     for (let n = walk.nextNode() as Text | null; n; n = walk.nextNode() as Text | null) {
       for (const m of n.data.matchAll(/\S+/g)) {
@@ -240,6 +241,7 @@ let source: AudioBufferSourceNode | null = null;
 let queue: ChunkQueue | null = null;
 let turn = 0; // bumped by every speak/stop, so a late reply from an older one is ignored
 let listening = false;
+let paused = false;
 let pending: (() => void) | undefined; // onDone of a natural speak still waiting for main
 
 let follow: Follow | null = null;
@@ -263,6 +265,7 @@ async function playWav(q: ChunkQueue, wav: Uint8Array, onTime?: (fraction: numbe
     const t0 = ctx.currentTime;
     s.start();
     const tick = (): void => {
+      if (queue !== q) return; // stopped: onended comes a moment later, and a last tick would repaint a cleared highlight
       onTime?.(Math.min(1, (ctx.currentTime - t0) / Math.max(0.01, buffer.duration)));
       frame = requestAnimationFrame(tick);
     };
@@ -351,6 +354,25 @@ function speakSystem(p: ReturnType<typeof plan>, onDone?: () => void): void {
   });
 }
 
+/**
+ * Pauses the current reading where it is; resumeSpeaking() carries on from the same word. The natural voice keeps
+ * generating the next sentences meanwhile, so resuming is instant.
+ */
+export function pauseSpeaking(): void {
+  paused = true;
+  synth()?.pause();
+  // A suspended context freezes currentTime too, so the highlight stays on the word it stopped at.
+  audio ??= new AudioContext();
+  void audio.suspend();
+}
+
+export function resumeSpeaking(): void {
+  if (!paused) return;
+  paused = false;
+  synth()?.resume();
+  void audio?.resume();
+}
+
 export function stopSpeaking(): void {
   turn++;
   follow = null;
@@ -359,6 +381,12 @@ export function stopSpeaking(): void {
   pending = undefined;
   cutOff?.();
   synth()?.cancel();
+  // Cancelling while paused leaves macOS speech (and a suspended context) paused, and the next reading would be silent.
+  if (paused) {
+    paused = false;
+    synth()?.resume();
+    void audio?.resume();
+  }
   if (queue) {
     void natural()?.cancel(queue.id);
     const q = queue;

@@ -41,6 +41,24 @@ export function defaultPaths(home: string = os.homedir()): GitQuestPaths {
   };
 }
 
+/**
+ * The lesson sandbox (~/GitQuest/lesson/nova) where the player tries a lesson's examples. It has its own gitconfig
+ * and bare origin, so nothing typed there reaches the story repo or the remote the missions check.
+ */
+export function lessonPaths(paths: GitQuestPaths): GitQuestPaths {
+  const data = path.join(paths.data, 'lesson');
+  return {
+    root: path.join(paths.root, 'lesson'),
+    repo: path.join(paths.root, 'lesson', 'nova'),
+    data,
+    gitconfig: path.join(data, 'gitconfig'),
+    remote: path.join(data, 'remote.git'),
+    snapshots: path.join(data, 'snapshots'),
+    progress: path.join(data, 'progress.json'),
+    shell: path.join(data, 'shell'),
+  };
+}
+
 export interface GitResult {
   readonly stdout: string;
   readonly stderr: string;

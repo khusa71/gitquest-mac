@@ -1,5 +1,5 @@
 /** Real git in a temporary home: setup → missions → carried-forward story → replay. */
-import { mkdtempSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -166,5 +166,30 @@ describe('Game with real git', () => {
     const view = again.view();
     expect(view.mission?.commandsUsed).toBe(1);
     expect(view.mission?.checks.map((c) => c.done)).toEqual([true, false, false]);
+  });
+});
+
+describe('lesson sandbox', () => {
+  it("builds a level's start in its own repo and origin, leaving the story repo and its remote alone", async () => {
+    const { paths, game, head } = await newGame();
+    await game.runSetup('agents');
+    const env = realgit.sandboxEnv(paths, process.env);
+    const refs = async (dir: string, e: NodeJS.ProcessEnv) => (await realgit.git(['for-each-ref', '--format=%(refname) %(objectname)'], { cwd: dir, env: e })).stdout;
+    const before = { head: await head(), remote: await refs(paths.remote, env) };
+
+    // 'remotes' pushes to origin in its root: that origin must be the sandbox's own bare repo.
+    const lesson = await game.buildLessonSandbox('remotes');
+    const lessonEnv = realgit.sandboxEnv(lesson, process.env);
+    expect(lesson.repo).toBe(path.join(paths.root, 'lesson', 'nova'));
+    expect(await refs(lesson.remote, lessonEnv)).toContain('refs/heads/main');
+    expect(await head()).toBe(before.head);
+    expect(await refs(paths.remote, env)).toBe(before.remote);
+
+    // Building again is the reset: whatever the player tried is gone.
+    writeFileSync(path.join(lesson.repo, 'scratch.txt'), 'tried something\n');
+    await game.buildLessonSandbox('remotes');
+    expect(existsSync(path.join(lesson.repo, 'scratch.txt'))).toBe(false);
+
+    await expect(game.buildLessonSandbox('github-for-real')).rejects.toThrow(/GitHub/);
   });
 });

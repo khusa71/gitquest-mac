@@ -53,6 +53,14 @@ const api: GitQuestApi = {
     resize: (cols, rows) => ipcRenderer.send(IPC.termResize, cols, rows),
     onData: (listener) => listen(IPC.termData, listener),
   },
+  lessonSandbox: {
+    open: (levelId, reset) => ipcRenderer.invoke(IPC.lessonSandboxOpen, levelId, reset === true),
+    terminal: {
+      write: (data) => ipcRenderer.send(IPC.lessonTermWrite, data),
+      resize: (cols, rows) => ipcRenderer.send(IPC.lessonTermResize, cols, rows),
+      onData: (listener) => listen(IPC.lessonTermData, listener),
+    },
+  },
 };
 
 contextBridge.exposeInMainWorld('gitquest', api);

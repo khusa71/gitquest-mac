@@ -155,7 +155,9 @@ export class Terminal {
     });
   }
 
+  /** Input before the shell is up (a lesson's "Type it" right after opening) starts it; the shell reads it as typeahead. */
   write(data: string): void {
+    if (!this.pty) this.start();
     this.pty?.write(data);
   }
 

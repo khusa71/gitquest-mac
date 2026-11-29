@@ -148,11 +148,21 @@ export interface GitQuestApi {
     answer(levelId: string, questionId: string, optionId: string): Promise<{ correct: boolean }>;
   };
 
-  terminal: {
-    write(data: string): void;
-    resize(cols: number, rows: number): void;
-    onData(listener: (data: string) => void): () => void;
+  terminal: TerminalIo;
+
+  /** A second shell in its own practice repo (~/GitQuest/lesson/nova) for a lesson's "Try it" steps. */
+  lessonSandbox: {
+    /** Builds the sandbox at the level's starting repo; again for another level, or always with `reset`. */
+    open(levelId: string, reset?: boolean): Promise<void>;
+    terminal: TerminalIo;
   };
+}
+
+/** A pty shell as the renderer sees it. */
+export interface TerminalIo {
+  write(data: string): void;
+  resize(cols: number, rows: number): void;
+  onData(listener: (data: string) => void): () => void;
 }
 
 /** IPC channel names shared by main and preload. */
@@ -186,6 +196,10 @@ export const IPC = {
   termWrite: 'gq:term-write',
   termResize: 'gq:term-resize',
   termData: 'gq:term-data',
+  lessonSandboxOpen: 'gq:lesson-sandbox-open',
+  lessonTermWrite: 'gq:lesson-term-write',
+  lessonTermResize: 'gq:lesson-term-resize',
+  lessonTermData: 'gq:lesson-term-data',
   lessonGet: 'gq:lesson-get',
   lessonSlide: 'gq:lesson-slide',
   lessonAnswer: 'gq:lesson-answer',

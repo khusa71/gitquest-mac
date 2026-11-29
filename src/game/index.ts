@@ -13,7 +13,7 @@ import { EMPTY_FACTS } from '../realgit';
 import * as github from '../realgit/github';
 import type { Lesson, LessonProgress } from '../shared/api';
 import { lessonFor } from './lessons';
-import { MISSIONS, levelOf, missionById, type Mission } from './content';
+import { LEVEL_LIST, MISSIONS, levelOf, missionById, type Mission } from './content';
 import { SANDBOX_NAME, type GitHubFacts, type MissionContext, type RepoFacts } from './model';
 import {
   countedCommands,
@@ -324,6 +324,21 @@ export class Game {
   lesson(levelId: string): { lesson: Lesson; progress: LessonProgress } {
     const lesson = this.lessonOrThrow(levelId);
     return { lesson, progress: this.progress.lessons[levelId] ?? { slide: 0, read: false, quiz: {} } };
+  }
+
+  /**
+   * Builds the lesson sandbox (realgit.lessonPaths) at the level's starting repo, for trying the lesson's examples.
+   * Rebuilt from scratch every time, so it doubles as the sandbox's reset.
+   */
+  async buildLessonSandbox(levelId: string): Promise<GitQuestPaths> {
+    const level = LEVEL_LIST.find((l) => l.id === levelId);
+    if (level === undefined) throw new Error(`Unknown level: ${levelId}`);
+    if (level.online) throw new Error("This lesson's examples talk to GitHub, so you try them in the level's missions.");
+    const paths = realgit.lessonPaths(this.paths);
+    await realgit.ensureSandbox(paths, this.player);
+    const env = realgit.sandboxEnv(paths, process.env);
+    await rebuildInPlace(paths, rootParts(level.id), { paths, env, player: this.player, resetOrigin: level.remote === true });
+    return paths;
   }
 
   /** Remembers the slide shown, clamped to the lesson's slides. */
