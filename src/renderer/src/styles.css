@@ -45,6 +45,10 @@
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 html, body, #root { height: 100%; margin: 0; }
+/* Only the panes inside scroll, never the window. An absolutely positioned element (the .sr-only text in a long
+   lesson) used to stretch the document past the window, and the read-aloud highlight's scrollIntoView then scrolled
+   the whole window, pushing the title bar off screen. */
+#root { position: relative; overflow: clip; }
 body {
   background: var(--canvas);
   color: var(--fg);

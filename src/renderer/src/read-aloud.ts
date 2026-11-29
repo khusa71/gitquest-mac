@@ -139,6 +139,18 @@ export function markAt(marks: readonly { at: number; from: number; to: number }[
   return marks[found] ?? null;
 }
 
+// When the player scrolls during a reading, the highlight stops pulling the page back to the word being read.
+let userScrolledAt = 0;
+let watchingScroll = false;
+function watchUserScroll(): void {
+  if (watchingScroll || typeof window === 'undefined') return;
+  watchingScroll = true;
+  const mark = (): void => { userScrolledAt = performance.now(); };
+  window.addEventListener('wheel', mark, { passive: true, capture: true });
+  window.addEventListener('touchmove', mark, { passive: true, capture: true });
+  window.addEventListener('keydown', (e) => { if (['PageUp', 'PageDown', 'Home', 'End'].includes(e.key)) mark(); }, true);
+}
+
 const norm = (w: string): string => w.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
 
 /**
@@ -149,7 +161,10 @@ const norm = (w: string): string => w.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '
 class Follow {
   private dom: { node: Text; start: number; end: number; norm: string }[] | null = null;
   private map: (number | null)[] = [];
-  constructor(private readonly root: () => Element | null, private readonly words: readonly string[]) {}
+  private readonly started = performance.now();
+  constructor(private readonly root: () => Element | null, private readonly words: readonly string[]) {
+    watchUserScroll();
+  }
 
   private build(): void {
     const root = this.root();
@@ -188,9 +203,10 @@ class Follow {
     range.setStart(a.node, a.start);
     range.setEnd(b.node, b.end);
     CSS.highlights.set('gq-reading', new Highlight(range));
-    // Keep the word in view when the text scrolls (nothing moves when it is already visible).
+    // Keep the word in view when the text scrolls (nothing moves when it is already visible), unless the player
+    // has scrolled away since this reading started: then they're looking at something else.
     const r = range.getBoundingClientRect();
-    if (r.top < 0 || r.bottom > innerHeight) a.node.parentElement?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    if (userScrolledAt < this.started && (r.top < 0 || r.bottom > innerHeight)) a.node.parentElement?.scrollIntoView({ block: 'center', behavior: 'smooth' });
   }
 
   static clear(): void {
@@ -369,6 +385,7 @@ export function pauseSpeaking(): void {
 export function resumeSpeaking(): void {
   if (!paused) return;
   paused = false;
+  userScrolledAt = 0; // Resume follows the reading again, even if the player scrolled while it was paused
   synth()?.resume();
   void audio?.resume();
 }
