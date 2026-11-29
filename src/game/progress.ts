@@ -115,12 +115,26 @@ export function sanitizeProgress(raw: unknown): Progress {
   };
 }
 
+/**
+ * Reads progress. A file that exists but can't be used (corrupt, or another `version`) is kept as
+ * `progress.json.unreadable-<time>` before starting over, so the next save never silently destroys it.
+ * ponytail: a backup, not a migration; bumping `version` still needs migration code to carry progress forward.
+ */
 export async function loadProgress(file: string): Promise<Progress> {
+  let text: string;
   try {
-    return sanitizeProgress(JSON.parse(await fs.readFile(file, 'utf8')));
+    text = await fs.readFile(file, 'utf8');
   } catch {
-    return emptyProgress();
+    return emptyProgress(); // no file yet
   }
+  try {
+    const raw: unknown = JSON.parse(text);
+    if (isRecord(raw) && raw.version === 1) return sanitizeProgress(raw);
+  } catch {
+    // corrupt: kept below
+  }
+  await fs.copyFile(file, `${file}.unreadable-${Date.now()}`).catch(() => {});
+  return emptyProgress();
 }
 
 export async function saveProgress(file: string, progress: Progress): Promise<void> {

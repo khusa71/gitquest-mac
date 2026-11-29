@@ -1,4 +1,4 @@
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -269,6 +269,15 @@ describe('progress', () => {
     const corrupt = path.join(dir, 'corrupt.json');
     writeFileSync(corrupt, '{"version":1,"path":');
     expect(await loadProgress(corrupt)).toEqual(emptyProgress());
+  });
+  it('keeps a copy of progress it cannot use (corrupt, or a newer version) before starting over', async () => {
+    const sub = mkdtempSync(path.join(dir, 'keep-'));
+    const future = path.join(sub, 'progress.json');
+    writeFileSync(future, '{"version":2,"completed":{"three-areas":{"stars":3}}}');
+    expect(await loadProgress(future)).toEqual(emptyProgress());
+    const kept = readdirSync(sub).filter((f) => f.startsWith('progress.json.unreadable-'));
+    expect(kept).toHaveLength(1);
+    expect(readFileSync(path.join(sub, kept[0]!), 'utf8')).toContain('three-areas');
   });
   it('keeps valid fields and drops malformed ones', () => {
     const progress = sanitizeProgress({
